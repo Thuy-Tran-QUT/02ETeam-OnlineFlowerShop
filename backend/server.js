@@ -3,6 +3,7 @@ const express = require('express');
 const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db');
+const { errorHandler, notFound } = require('./middleware/errorHandler');
 
 dotenv.config();
 
@@ -15,6 +16,10 @@ app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/tasks', require('./routes/taskRoutes'));
 app.use('/api/flowers', require('./routes/flowerRoutes'));
 app.use('/api/orders', require('./routes/orderRoutes'));
+
+// Must be registered after all routes
+app.use('/api', notFound);
+app.use(errorHandler);
 
 // Export the app object for testing
 if (require.main === module) {
