@@ -3,6 +3,7 @@ const express = require('express');
 const dotenv = require('dotenv');
 const cors = require('cors');
 const connectDB = require('./config/db');
+require('./observers'); // OFS-82: register the order status observers
 
 dotenv.config();
 

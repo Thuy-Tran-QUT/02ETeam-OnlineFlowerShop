@@ -2,6 +2,7 @@ const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const { STATUS_TRANSITIONS } = require('../models/Order');
 const Flower = require('../models/Flower');
+const { orderStatusSubject } = require('../observers/OrderStatusSubject');
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
@@ -126,6 +127,14 @@ const updateOrderStatus = async (req, res) => {
             // Return the items to stock (no effect if the flower has since been deleted)
             await Flower.updateOne({ _id: order.flowerId }, { $inc: { stock: order.quantity } });
         }
+
+        // OFS-82: tell the subject that this order's status has changed.
+        // The subject then tells every observer, for example the NotificationObserver,
+        // which saves an in-app notification for the customer.
+        // This controller does not need to know how notifications work.
+        // If saving a notification fails, notify() catches the error,
+        // so the status change below still succeeds.
+        await orderStatusSubject.notify({ order, previousStatus: current.status, newStatus: status });
 
         await order.populate('customerId', 'name email');
         res.json(order);
