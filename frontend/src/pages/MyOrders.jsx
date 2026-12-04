@@ -3,12 +3,14 @@ import { Link } from 'react-router-dom';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import { useNavigate } from 'react-router-dom';
 
 const MyOrders = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const navigate = useNavigate();
 
   useEffect(() => {
     axiosInstance
@@ -17,6 +19,13 @@ const MyOrders = () => {
       .catch(() => setError('Could not load your orders. Please try again later.'))
       .finally(() => setLoading(false));
   }, [user]);
+
+  const updateReorder = (oldOrder) => {
+    const oldFlowerId = oldOrder.flower?._id || oldOrder.flowerId;
+    navigate(`/order/${oldFlowerId}`, 
+      {state: {reorderData: oldOrder}, 
+    });
+  }
 
   return (
     <div className="container mx-auto p-6 max-w-4xl">
@@ -38,14 +47,21 @@ const MyOrders = () => {
         {orders.map((order) => (
           <div key={order._id} className="bg-white p-4 rounded shadow">
             <div className="flex justify-between items-start mb-2">
-              <div>
                 <p className="font-semibold text-lg">{order.flowerName} × {order.quantity}</p>
-                <p className="text-sm text-gray-500">
-                  Ordered {new Date(order.createdAt).toLocaleDateString('en-AU')}
-                </p>
-              </div>
-              <StatusBadge status={order.status} />
+               <StatusBadge status={order.status} />
             </div>
+            <div className="flex justify-between items-center">
+              <p className="text-sm text-gray-500">
+                Ordered {new Date(order.createdAt).toLocaleDateString('en-AU')}
+              </p>
+              {order.status == 'Delivered' && (   
+                <button onClick= {() => updateReorder(order)} 
+                 className="inline-block bg-blue-600 text-white text-sm px-3 py-1 rounded hover:bg-blue-700"
+                 >
+                  Reorder
+                </button>
+              )}
+            </div>         
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-sm">
               <p><span className="text-gray-600">Total:</span> <span className="font-semibold">${Number(order.totalPrice).toFixed(2)}</span></p>
               <p><span className="text-gray-600">Delivery date:</span> {order.deliveryDate}</p>
