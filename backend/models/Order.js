@@ -1,9 +1,12 @@
 const mongoose = require('mongoose');
 
-const ORDER_STATUSES = ['Pending', 'Delivered', 'Cancelled'];
+// OFS-81: orders now go Pending, Delivering , Delivered.
+// An order can only be cancelled while it is still Pending.
+const ORDER_STATUSES = ['Pending', 'Delivering', 'Delivered', 'Cancelled'];
 
 const STATUS_TRANSITIONS = {
-    Pending: ['Delivered', 'Cancelled'],
+    Pending: ['Delivering', 'Cancelled'],
+    Delivering: ['Delivered'],
     Delivered: [],
     Cancelled: [],
 };
