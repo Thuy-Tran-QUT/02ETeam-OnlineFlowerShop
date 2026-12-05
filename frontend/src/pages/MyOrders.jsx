@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import { itemsOf } from '../utils/orderItems';
 
 const MyOrders = () => {
   const { user } = useAuth();
@@ -39,7 +40,14 @@ const MyOrders = () => {
           <div key={order._id} className="bg-white p-4 rounded shadow">
             <div className="flex justify-between items-start mb-2">
               <div>
-                <p className="font-semibold text-lg">{order.flowerName} × {order.quantity}</p>
+                <ul className="font-semibold text-lg">
+                  {itemsOf(order).map((item) => (
+                    <li key={item.flowerId}>
+                      {item.flowerName} × {item.quantity}
+                      <span className="ml-2 text-sm font-normal text-gray-500">${Number(item.subtotal).toFixed(2)}</span>
+                    </li>
+                  ))}
+                </ul>
                 <p className="text-sm text-gray-500">
                   Ordered {new Date(order.createdAt).toLocaleDateString('en-AU')}
                 </p>

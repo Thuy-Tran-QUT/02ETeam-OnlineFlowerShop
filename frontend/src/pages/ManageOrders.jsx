@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import { describeItems, itemsOf, totalQuantity } from '../utils/orderItems';
 
 const FILTERS = ['All', 'Pending', 'Delivered', 'Cancelled'];
 
@@ -23,7 +24,7 @@ const ManageOrders = () => {
 
   const visible = filter === 'All' ? orders : orders.filter((o) => o.status === filter);
   const updateStatus = async (order, status) => {
-    if (status === 'Cancelled' && !window.confirm(`Cancel the order for ${order.flowerName}? Stock will be returned.`)) return;
+    if (status === 'Cancelled' && !window.confirm(`Cancel the order for ${describeItems(order)}? Stock will be returned.`)) return;
     setMessage(null);
     try {
         const res = await axiosInstance.put(
@@ -32,7 +33,7 @@ const ManageOrders = () => {
         { headers: { Authorization: `Bearer ${user.token}` } }
         );
         setOrders(orders.map((o) => (o._id === res.data._id ? res.data : o)));
-        setMessage({ type: 'success', text: `Order for ${res.data.flowerName} marked as ${status}.` });
+        setMessage({ type: 'success', text: `Order for ${describeItems(res.data)} marked as ${status}.` });
     } catch (err) {
         setMessage({ type: 'error', text: err.response?.data?.message || 'Could not update the order status.' });
     }
@@ -74,7 +75,7 @@ const ManageOrders = () => {
               <tr className="text-left border-b bg-gray-50">
                 <th className="p-2">Ordered</th>
                 <th className="p-2">Customer</th>
-                <th className="p-2">Flower</th>
+                <th className="p-2">Flowers</th>
                 <th className="p-2">Qty</th>
                 <th className="p-2">Total</th>
                 <th className="p-2">Delivery</th>
@@ -97,10 +98,12 @@ const ManageOrders = () => {
                     )}
                   </td>
                   <td className="p-2">
-                    {o.flowerName}
+                    {itemsOf(o).map((item) => (
+                      <p key={item.flowerId}>{item.flowerName} × {item.quantity}</p>
+                    ))}
                     {o.cardMessage && <p className="text-gray-500 italic">"{o.cardMessage}"</p>}
                   </td>
-                  <td className="p-2">{o.quantity}</td>
+                  <td className="p-2">{totalQuantity(o)}</td>
                   <td className="p-2">${Number(o.totalPrice).toFixed(2)}</td>
                   <td className="p-2">
                     <p className="whitespace-nowrap">{o.deliveryDate}</p>
