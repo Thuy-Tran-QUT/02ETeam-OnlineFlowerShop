@@ -1,4 +1,5 @@
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
+import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { useEffect, useState } from 'react';
 import axiosInstance from '../axiosConfig';
@@ -11,7 +12,8 @@ const Catalogue = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const { user } = useAuth();
-  const navigate = useNavigate();
+  const [notice, setNotice] = useState(null);
+  const { addToCart, quantityInCart } = useCart();
 
   useEffect(() => {
     axiosInstance
@@ -33,6 +35,11 @@ const Catalogue = () => {
       </div>
 
       {loading && <p className="text-center text-gray-500">Loading flowers...</p>}
+      {notice && (
+        <p className={`mb-4 p-3 rounded ${notice.ok ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'}`}>
+          {notice.message}{notice.ok && <> · <Link to="/cart" className="underline">View cart</Link></>}
+        </p>
+      )}
       {error && <p className="p-4 bg-red-100 text-red-700 rounded">{error}</p>}
 
       {!loading && !error && visible.length === 0 && (
@@ -44,6 +51,7 @@ const Catalogue = () => {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
         {visible.map((f) => {
           const outOfStock = f.stock === 0;
+          const inCart = quantityInCart(f._id);
           return (
             <div key={f._id} className={`bg-white rounded shadow overflow-hidden ${outOfStock ? 'opacity-60' : ''}`}>
               {f.imageUrl ? (
@@ -66,10 +74,11 @@ const Catalogue = () => {
 
                 {!outOfStock && user?.role !== 'admin' && (
                   <button
-                    onClick={() => navigate(`/order/${f._id}`)}
-                    className="mt-3 w-full bg-pink-600 text-white py-2 rounded hover:bg-pink-700"
+                    onClick={() => setNotice(addToCart(f))}
+                    disabled={inCart >= f.stock}
+                    className="mt-3 w-full bg-pink-600 text-white py-2 rounded hover:bg-pink-700 disabled:opacity-50"
                   >
-                    Order
+                    {inCart >= f.stock ? 'All in your cart' : inCart > 0 ? `Add to cart (${inCart} in cart)` : 'Add to cart'}
                   </button>
                 )}
               </div>

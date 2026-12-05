@@ -10,6 +10,8 @@ import RegisterAdmin from './pages/RegisterAdmin';
 import ManageFlowers from './pages/ManageFlowers';
 import Catalogue from './pages/Catalogue';
 import OrderForm from './pages/OrderForm';
+import Cart from './pages/Cart';
+import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
 import MyOrders from './pages/MyOrders';
 import ManageOrders from './pages/ManageOrders';
@@ -33,11 +35,13 @@ function App() {
             <ManageOrders />
           </ProtectedRoute>
         } />
-        <Route path="/register-admin" element={<RegisterAdmin />} />
+      <Route path="/register-admin" element={<RegisterAdmin />} />
        <Route path="/admin/flowers" element={<ProtectedRoute role="admin"><ManageFlowers /></ProtectedRoute>} />
        <Route path="/" element={<Catalogue />} />
        <Route path="/catalogue" element={<Catalogue />} />
        <Route path="/order/:flowerId" element={<ProtectedRoute role="customer"><OrderForm /></ProtectedRoute>} />
+       <Route path="/cart" element={<Cart />} />
+       <Route path="/checkout" element={<ProtectedRoute role="customer"><Checkout /></ProtectedRoute>} />
        <Route path="/order-success" element={<ProtectedRoute role="customer"><OrderSuccess /></ProtectedRoute>} />
        <Route path="/my-orders" element={<ProtectedRoute role="customer"><MyOrders /></ProtectedRoute>} />
       </Routes>
