@@ -1,4 +1,5 @@
 import { Link, useLocation } from 'react-router-dom';
+import { itemsOf } from '../utils/orderItems';
 
 const OrderSuccess = () => {
   const order = useLocation().state?.order;
@@ -17,7 +18,12 @@ const OrderSuccess = () => {
       <p className="p-3 mb-4 bg-green-100 text-green-700 rounded font-semibold">Thank you! Your order has been placed.</p>
       <table className="w-full text-sm">
         <tbody>
-          <tr><td className="py-1 text-gray-600">Flower</td><td className="py-1">{order.flowerName} × {order.quantity}</td></tr>
+          {itemsOf(order).map((item) => (
+            <tr key={item.flowerId}>
+              <td className="py-1 text-gray-600">{item.flowerName} × {item.quantity}</td>
+              <td className="py-1">${Number(item.subtotal).toFixed(2)}</td>
+            </tr>
+          ))}
           <tr><td className="py-1 text-gray-600">Total</td><td className="py-1 font-semibold">${Number(order.totalPrice).toFixed(2)}</td></tr>
           <tr><td className="py-1 text-gray-600">Delivery</td><td className="py-1">{order.deliveryDate} – {order.deliveryAddress}</td></tr>
           {order.cardMessage && <tr><td className="py-1 text-gray-600">Card</td><td className="py-1 italic">"{order.cardMessage}"</td></tr>}

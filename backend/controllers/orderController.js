@@ -1,54 +1,16 @@
 const mongoose = require('mongoose');
 const Order = require('../models/Order');
 const { STATUS_TRANSITIONS } = require('../models/Order');
-const Flower = require('../models/Flower');
 const asyncHandler = require('../utils/asyncHandler');
 const { AppError, NotFoundError, ConflictError } = require('../errors/AppError');
-const OrderValidator = require('../validators/OrderValidator');
+const OrderService = require('../services/OrderService');
 
-const orderValidator = new OrderValidator();
+const orderService = new OrderService();
 
+// Accepts { items: [{ flowerId, quantity }], deliveryAddress, deliveryDate, cardMessage }
 const placeOrder = asyncHandler(async (req, res) => {
-    orderValidator.validate(req.body);
-
-    const { flowerId, deliveryAddress, deliveryDate, cardMessage } = req.body;
-    const quantity = Number(req.body.quantity);
-
-    // Decrease stock only if enough is available, in a single atomic update,
-    // so two customers cannot buy the last item at the same time
-    const flower = await Flower.findOneAndUpdate(
-        { _id: flowerId, stock: { $gte: quantity } },
-        { $inc: { stock: -quantity } },
-        { new: true }
-    );
-
-    if (!flower) {
-        const existing = await Flower.findById(flowerId);
-        if (!existing) throw new NotFoundError('Flower');
-        throw new AppError(
-            existing.stock === 0 ? `${existing.name} is out of stock` : `Only ${existing.stock} left in stock`,
-            400
-        );
-    }
-
-    try {
-        const order = await Order.create({
-            customerId: req.user.id,
-            flowerId: flower._id,
-            flowerName: flower.name,
-            unitPrice: flower.price,
-            quantity,
-            totalPrice: Math.round(flower.price * quantity * 100) / 100,
-            deliveryAddress: deliveryAddress.trim(),
-            deliveryDate,
-            cardMessage: cardMessage ? cardMessage.trim() : '',
-        });
-        res.status(201).json(order);
-    } catch (error) {
-        // Put the stock back if the order could not be saved
-        await Flower.updateOne({ _id: flower._id }, { $inc: { stock: quantity } });
-        throw error;
-    }
+    const order = await orderService.placeOrder(req.user.id, req.body);
+    res.status(201).json(order);
 });
 
 const getMyOrders = asyncHandler(async (req, res) => {
@@ -80,7 +42,7 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     }
 
     // Update only if the status has not changed in the meantime,
-    // so the same order cannot be cancelled twice and restock twice
+    // same order cannot be cancelled twice and restock twice
     const order = await Order.findOneAndUpdate(
         { _id: current._id, status: current.status },
         { status },
@@ -88,9 +50,8 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     );
     if (!order) throw new ConflictError('Order was updated by someone else. Please refresh.');
 
-    if (status === 'Cancelled') {
-        // Return the items to stock (no effect if the flower has since been deleted)
-        await Flower.updateOne({ _id: order.flowerId }, { $inc: { stock: order.quantity } });
+    if (status === 'Cancelled') {       
+        await orderService.restockOrder(order);
     }
 
     await order.populate('customerId', 'name email');

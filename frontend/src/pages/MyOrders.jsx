@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
+import { itemsOf } from '../utils/orderItems';
 import { useNavigate } from 'react-router-dom';
 
 const MyOrders = () => {
@@ -21,11 +22,12 @@ const MyOrders = () => {
   }, [user]);
 
   const updateReorder = (oldOrder) => {
-    const oldFlowerId = oldOrder.flower?._id || oldOrder.flowerId;
-    navigate(`/order/${oldFlowerId}`, 
-      {state: {reorderData: oldOrder}, 
+    const [firstItem] = itemsOf(oldOrder);
+    if (!firstItem) return;
+    navigate(`/order/${firstItem.flowerId}`, {
+      state: { reorderData: { ...oldOrder, quantity: firstItem.quantity } },
     });
-  }
+  };
 
   return (
     <div className="container mx-auto p-6 max-w-4xl">
@@ -47,14 +49,21 @@ const MyOrders = () => {
         {orders.map((order) => (
           <div key={order._id} className="bg-white p-4 rounded shadow">
             <div className="flex justify-between items-start mb-2">
-                <p className="font-semibold text-lg">{order.flowerName} × {order.quantity}</p>
-               <StatusBadge status={order.status} />
+                          <ul className="font-semibold text-lg">
+                {itemsOf(order).map((item) => (
+                  <li key={item.flowerId}>
+                    {item.flowerName} × {item.quantity}
+                    <span className="ml-2 text-sm font-normal text-gray-500">${Number(item.subtotal).toFixed(2)}</span>
+                  </li>
+                ))}
+              </ul>
+              <StatusBadge status={order.status} />
             </div>
             <div className="flex justify-between items-center">
               <p className="text-sm text-gray-500">
                 Ordered {new Date(order.createdAt).toLocaleDateString('en-AU')}
               </p>
-              {order.status == 'Delivered' && (   
+              {order.status === 'Delivered' && (   
                 <button onClick= {() => updateReorder(order)} 
                  className="inline-block bg-blue-600 text-white text-sm px-3 py-1 rounded hover:bg-blue-700"
                  >
