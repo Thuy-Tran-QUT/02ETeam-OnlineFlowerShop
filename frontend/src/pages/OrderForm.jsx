@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useNavigate, useParams, Link } from 'react-router-dom';
+import { useNavigate, useParams, Link, useLocation } from 'react-router-dom';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 
@@ -23,9 +23,20 @@ const OrderForm = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
 
+  // Check whether its a reorder
+  const location = useLocation();
+  const reorderData = location.state?.reorderData;
+
   const [flower, setFlower] = useState(null);
   const [loadError, setLoadError] = useState('');
-  const [formData, setFormData] = useState({ quantity: 1, deliveryAddress: '', deliveryDate: '', cardMessage: '' });
+  
+  // Auto populate if its re-order
+  const [formData, setFormData] = useState({ 
+    quantity: reorderData?.quantity || 1, 
+    deliveryAddress:  reorderData?.deliveryAddress || '', 
+    deliveryDate: '', 
+    cardMessage: reorderData?.cardMessage || '' });
+
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -33,9 +44,18 @@ const OrderForm = () => {
   useEffect(() => {
     axiosInstance
       .get(`/api/flowers/${flowerId}`)
-      .then((res) => setFlower(res.data))
+      .then((res) => {
+        setFlower(res.data);
+        // if stock is less when reordered
+        if(reorderData && reorderData.quantity > res.data.stock ) {
+          setErrors((prev) => ({
+            ...prev,
+            quantity: `Out of Stock now`,
+          }));
+        }
+      })
       .catch(() => setLoadError('This flower could not be found.'));
-  }, [flowerId]);
+  }, [flowerId, reorderData]);
 
   const handleChange = (field) => (e) => setFormData({ ...formData, [field]: e.target.value });
 
@@ -79,7 +99,9 @@ const OrderForm = () => {
   return (
     <div className="max-w-xl mx-auto mt-10">
       <form onSubmit={handleSubmit} className="bg-white p-6 shadow-md rounded" noValidate>
-        <h1 className="text-2xl font-bold mb-4">Place an order</h1>
+        <h1 className="text-2xl font-bold mb-4">
+          {reorderData ? 'Place Reorder' : 'Place an order'} 
+        </h1>
 
         <div className="flex gap-4 mb-6 p-3 bg-pink-50 rounded">
           {flower.imageUrl && <img src={flower.imageUrl} alt={flower.name} className="w-20 h-20 object-cover rounded" />}
@@ -115,7 +137,7 @@ const OrderForm = () => {
         </div>
 
         <button type="submit" disabled={submitting} className="w-full bg-pink-600 text-white p-2 rounded hover:bg-pink-700 disabled:opacity-50">
-          {submitting ? 'Placing order...' : 'Place order'}
+          {submitting ? 'Placing order...' : reorderData ? 'Place reorder' : 'Place order'}  
         </button>
         <Link to="/catalogue" className="block text-center text-sm text-gray-600 mt-3 underline">Cancel</Link>
       </form>
