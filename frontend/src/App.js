@@ -13,6 +13,7 @@ import OrderForm from './pages/OrderForm';
 import OrderSuccess from './pages/OrderSuccess';
 import MyOrders from './pages/MyOrders';
 import ManageOrders from './pages/ManageOrders';
+import Notifications from './pages/Notifications'; // OFS-83
 
 function App() {
   return (
@@ -40,6 +41,8 @@ function App() {
        <Route path="/order/:flowerId" element={<ProtectedRoute role="customer"><OrderForm /></ProtectedRoute>} />
        <Route path="/order-success" element={<ProtectedRoute role="customer"><OrderSuccess /></ProtectedRoute>} />
        <Route path="/my-orders" element={<ProtectedRoute role="customer"><MyOrders /></ProtectedRoute>} />
+       {/* OFS-83: only logged-in customers can open the notifications page */}
+       <Route path="/notifications" element={<ProtectedRoute role="customer"><Notifications /></ProtectedRoute>} />
       </Routes>
     </Router>
   );

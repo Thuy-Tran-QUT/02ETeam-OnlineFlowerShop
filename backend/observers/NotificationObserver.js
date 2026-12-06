@@ -1,4 +1,4 @@
-// OFS-82: Observer pattern - an OBSERVER
+// OFS-82: Observer pattern : an OBSERVER
 //
 // This observer listens for order status changes.
 // When it hears about one, it saves an in-app notification for the customer.

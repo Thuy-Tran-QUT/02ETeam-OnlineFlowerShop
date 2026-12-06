@@ -10,12 +10,12 @@ class OrderStatusSubject {
         this.observers = [];
     }
 
-    // Add an observer to the list
+    // add an observer to the list
     subscribe(observer) {
         this.observers.push(observer);
     }
 
-    // Remove an observer from the list
+    // remove an observer from the list
     unsubscribe(observer) {
         const index = this.observers.indexOf(observer);
         if (index !== -1) {
@@ -24,7 +24,7 @@ class OrderStatusSubject {
     }
 
     // Tell every observer that an order's status has changed.
-    // event looks like: { order: ..., previousStatus: 'Pending', newStatus: 'Delivering' }
+    // looks like: { order: ..., previousStatus: 'Pending', newStatus: 'Delivering' }
     async notify(event) {
         for (const observer of this.observers) {
             try {
@@ -38,7 +38,7 @@ class OrderStatusSubject {
     }
 }
 
-// The whole app shares this one subject
+// the whole app shares this one subject
 const orderStatusSubject = new OrderStatusSubject();
 
 module.exports = { OrderStatusSubject, orderStatusSubject };

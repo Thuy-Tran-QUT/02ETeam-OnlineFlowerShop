@@ -9,7 +9,7 @@ const { OrderStatusSubject, orderStatusSubject } = require('../observers/OrderSt
 const { NotificationObserver, buildMessage } = require('../observers/NotificationObserver');
 const { updateOrderStatus } = require('../controllers/orderController');
 
-// A sample order used by the tests
+// sample order used by the tests
 const sampleOrder = {
     _id: '650000000000000000000001',
     customerId: '650000000000000000000002',
@@ -18,7 +18,7 @@ const sampleOrder = {
     quantity: 1,
 };
 
-// A fake Express "res" object. It records what the controller sends back.
+// fake Express "res" object. It records what the controller sends back.
 function makeFakeResponse() {
     const res = {};
     res.status = sinon.stub().returns(res);
@@ -32,12 +32,12 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         sinon.restore();
     });
 
-    // ---------- The subject ----------
+
 
     it('the subject tells every observer about a status change', async function () {
         const subject = new OrderStatusSubject();
         const observerA = { update: sinon.stub().resolves() };
-        const observerB = { update: sinon.stub().resolves() }; // e.g. a future email observer
+        const observerB = { update: sinon.stub().resolves() }; // example: a future email observer
         subject.subscribe(observerA);
         subject.subscribe(observerB);
 
@@ -72,7 +72,7 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         expect(observer.update.called).to.equal(false);
     });
 
-    // ---------- The notification observer ----------
+    // The notification observer
 
     it('builds the right message for each status', function () {
         expect(buildMessage('Delivering', 'Red Roses')).to.equal('Your order of Red Roses is on the way.');
@@ -105,7 +105,7 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         expect(notification.read).to.equal(false);
     });
 
-    // ---------- The order controller ----------
+    //The order controller 
 
     // Pretend the database holds an order with this status
     function fakeOrderInDatabase(currentStatus) {
