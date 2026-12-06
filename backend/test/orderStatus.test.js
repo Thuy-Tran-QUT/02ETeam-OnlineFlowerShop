@@ -29,8 +29,11 @@ const changeStatus = async (fromStatus, toStatus) => {
     stubOrder(fromStatus);
     const req = { params: { id: orderId }, body: { status: toStatus } };
     const res = mockRes();
-    await updateOrderStatus(req, res);
-    return res;
+    // Since the refactor, errors go to next() and the errorHandler sends the response.
+    // This fake next() lets the test see the error.
+    const next = sinon.spy();
+    await updateOrderStatus(req, res, next);
+    return { res, next };
 };
 
 describe('OFS-81 Order status flow', () => {
@@ -38,18 +41,18 @@ describe('OFS-81 Order status flow', () => {
 
     describe('allowed changes', () => {
         it('Pending -> Delivering succeeds', async () => {
-            const res = await changeStatus('Pending', 'Delivering');
-            expect(res.status.called).to.equal(false);
+            const { res, next } = await changeStatus('Pending', 'Delivering');
+            expect(next.called).to.equal(false); // no error
             expect(res.json.firstCall.args[0].status).to.equal('Delivering');
         });
 
         it('Delivering -> Delivered succeeds', async () => {
-            const res = await changeStatus('Delivering', 'Delivered');
+            const { res } = await changeStatus('Delivering', 'Delivered');
             expect(res.json.firstCall.args[0].status).to.equal('Delivered');
         });
 
         it('Pending -> Cancelled succeeds and returns the stock', async () => {
-            const res = await changeStatus('Pending', 'Cancelled');
+            const { res } = await changeStatus('Pending', 'Cancelled');
             expect(res.json.firstCall.args[0].status).to.equal('Cancelled');
             expect(Flower.updateOne.calledOnce).to.equal(true);
         });
@@ -66,9 +69,10 @@ describe('OFS-81 Order status flow', () => {
 
         rejected.forEach(([from, to]) => {
             it(`${from} -> ${to} is rejected with 400`, async () => {
-                const res = await changeStatus(from, to);
-                expect(res.status.calledWith(400)).to.equal(true);
-                expect(res.json.firstCall.args[0].message).to.be.a('string');
+                const { next } = await changeStatus(from, to);
+                const error = next.firstCall.args[0]; // the error passed to next()
+                expect(error.statusCode).to.equal(400);
+                expect(error.message).to.be.a('string');
                 expect(Order.findOneAndUpdate.called).to.equal(false);
             });
         });

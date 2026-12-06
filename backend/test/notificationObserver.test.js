@@ -6,16 +6,17 @@ const Order = require('../models/Order');
 const Flower = require('../models/Flower');
 const Notification = require('../models/Notification');
 const { OrderStatusSubject, orderStatusSubject } = require('../observers/OrderStatusSubject');
-const { NotificationObserver, buildMessage } = require('../observers/NotificationObserver');
+const { NotificationObserver, buildMessage, describeFlowers } = require('../observers/NotificationObserver');
 const { updateOrderStatus } = require('../controllers/orderController');
 
 // sample order used by the tests
 const sampleOrder = {
     _id: '650000000000000000000001',
     customerId: '650000000000000000000002',
-    flowerName: 'Red Roses',
-    flowerId: '650000000000000000000003',
-    quantity: 1,
+    // Since multi-item orders, the flowers are stored in an items list
+    items: [
+        { flowerId: '650000000000000000000003', flowerName: 'Red Roses', quantity: 1 },
+    ],
 };
 
 // fake Express "res" object. It records what the controller sends back.
@@ -81,6 +82,22 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         expect(buildMessage('Pending', 'Red Roses')).to.equal(null);
     });
 
+    it('describes every flower in a multi-item order', function () {
+        const order = {
+            items: [
+                { flowerName: 'Rose', quantity: 2 },
+                { flowerName: 'Tulip', quantity: 1 },
+            ],
+        };
+        expect(describeFlowers(order)).to.equal('Rose × 2, Tulip × 1');
+    });
+
+    it('still describes an old single-flower order', function () {
+        // Old orders have no items list, only flowerName and quantity
+        const oldOrder = { flowerName: 'Lily', quantity: 3 };
+        expect(describeFlowers(oldOrder)).to.equal('Lily × 3');
+    });
+
     it('saves a notification when an order becomes Delivering', async function () {
         sinon.stub(Notification, 'create').resolves({});
 
@@ -92,7 +109,7 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         expect(saved.customerId).to.equal(sampleOrder.customerId);
         expect(saved.orderId).to.equal(sampleOrder._id);
         expect(saved.status).to.equal('Delivering');
-        expect(saved.message).to.equal('Your order of Red Roses is on the way.');
+        expect(saved.message).to.equal('Your order of Red Roses × 1 is on the way.');
     });
 
     it('a new notification is unread by default', function () {
@@ -114,9 +131,7 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
             return {
                 _id: sampleOrder._id,
                 customerId: sampleOrder.customerId,
-                flowerName: sampleOrder.flowerName,
-                flowerId: sampleOrder.flowerId,
-                quantity: sampleOrder.quantity,
+                items: sampleOrder.items,
                 status: update.status,
                 populate: sinon.stub().resolves(),
             };
@@ -129,9 +144,11 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         sinon.stub(orderStatusSubject, 'notify').resolves();
         const req = { params: { id: sampleOrder._id }, body: { status: 'Delivering' } };
         const res = makeFakeResponse();
+        const next = sinon.spy(); // receives any error the controller throws
 
-        await updateOrderStatus(req, res);
+        await updateOrderStatus(req, res, next);
 
+        expect(next.called).to.equal(false); // no error
         expect(orderStatusSubject.notify.calledOnce).to.equal(true);
         const event = orderStatusSubject.notify.firstCall.args[0];
         expect(event.previousStatus).to.equal('Pending');
@@ -143,10 +160,14 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         sinon.stub(orderStatusSubject, 'notify').resolves();
         const req = { params: { id: sampleOrder._id }, body: { status: 'Pending' } };
         const res = makeFakeResponse();
+        const next = sinon.spy();
 
-        await updateOrderStatus(req, res);
+        await updateOrderStatus(req, res, next);
 
-        expect(res.status.calledWith(400)).to.equal(true);
+        // Since the refactor, the controller does not send the 400 itself.
+        // It passes an error with statusCode 400 to next(), and the errorHandler sends it.
+        const error = next.firstCall.args[0];
+        expect(error.statusCode).to.equal(400);
         expect(orderStatusSubject.notify.called).to.equal(false);
     });
 
@@ -158,11 +179,12 @@ describe('OFS-82 Order status notifications (Observer pattern)', function () {
         orderStatusSubject.subscribe(observer);
         const req = { params: { id: sampleOrder._id }, body: { status: 'Delivering' } };
         const res = makeFakeResponse();
+        const next = sinon.spy();
 
-        await updateOrderStatus(req, res);
+        await updateOrderStatus(req, res, next);
         orderStatusSubject.unsubscribe(observer); // clean up for the other tests
 
-        expect(res.status.called).to.equal(false); // no error status was sent
+        expect(next.called).to.equal(false); // no error was passed on
         expect(res.json.firstCall.args[0].status).to.equal('Delivering');
     });
 });
