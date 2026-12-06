@@ -6,6 +6,7 @@ const { AppError, NotFoundError, ConflictError } = require('../errors/AppError')
 const OrderService = require('../services/OrderService');
 
 const orderService = new OrderService();
+const { orderStatusSubject } = require('../observers/OrderStatusSubject'); // OFS-82
 
 // Accepts { items: [{ flowerId, quantity }], deliveryAddress, deliveryDate, cardMessage }
 const placeOrder = asyncHandler(async (req, res) => {
@@ -53,7 +54,8 @@ const updateOrderStatus = asyncHandler(async (req, res) => {
     if (status === 'Cancelled') {       
         await orderService.restockOrder(order);
     }
-
+    // OFS-82: tell the observers that the status has changed
+    await orderStatusSubject.notify({ order, previousStatus: current.status, newStatus: status });
     await order.populate('customerId', 'name email');
     res.json(order);
 });

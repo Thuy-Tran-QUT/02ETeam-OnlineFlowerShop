@@ -1,0 +1,127 @@
+{
+  "info": {
+    "name": "OFS-84 Notifications performance",
+    "description": "OFS-84: GET /api/notifications must return 50 notifications in under 1 second.\nOFS-83: without a token the API must answer 401 (error case).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5001"
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "token",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1. Login",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Read the response from the server",
+              "const data = pm.response.json();",
+              "",
+              "// Save the token, so request 2 can use it",
+              "pm.collectionVariables.set('token', data.token);"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/auth/login"
+      }
+    },
+    {
+      "name": "2. Get my notifications",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// Test 1: the request worked",
+              "pm.test('Status is 200', function () {",
+              "    pm.response.to.have.status(200);",
+              "});",
+              "",
+              "// Test 2: we got 50 notifications",
+              "pm.test('Got 50 notifications', function () {",
+              "    const notifications = pm.response.json();",
+              "    pm.expect(notifications.length).to.equal(50);",
+              "});",
+              "",
+              "// Test 3 (the NFR): faster than 1 second (1000 milliseconds)",
+              "pm.test('Faster than 1000 ms', function () {",
+              "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{token}}"
+          }
+        ],
+        "url": "{{baseUrl}}/api/notifications"
+      }
+    },
+    {
+      "name": "3. Get notifications without a token (error case)",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "// OFS-83 error case: no token, so the server must say 'not authorized'",
+              "",
+              "// Test 1: the server answers 401 (Unauthorized)",
+              "pm.test('Status is 401', function () {",
+              "    pm.response.to.have.status(401);",
+              "});",
+              "",
+              "// Test 2: the server explains why",
+              "pm.test('Error message says no token', function () {",
+              "    const data = pm.response.json();",
+              "    pm.expect(data.message).to.equal('Not authorized, no token');",
+              "});"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/api/notifications"
+      }
+    }
+  ]
+}

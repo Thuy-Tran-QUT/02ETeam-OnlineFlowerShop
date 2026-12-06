@@ -24,6 +24,8 @@ const Navbar = () => {
             {user.role === 'admin' && <Link to="/admin/orders" className="mr-4">Orders</Link>}
             <Link to="/catalogue" className="mr-4">Catalogue</Link>            
             {user.role === 'customer' && <Link to="/my-orders" className="mr-4">My Orders</Link>}
+            {/* OFS-83: link to the customer's notifications */}
+            {user.role === 'customer' && <Link to="/notifications" className="mr-4">Notifications</Link>}
             {user.role === 'customer' && <Link to="/cart" className="mr-4">Cart{count > 0 && <span className="ml-1 bg-white text-blue-600 rounded-full px-2 text-sm">{count}</span>}</Link>}
             <Link to="/tasks" className="mr-4">Tasks</Link>
             <Link to="/profile" className="mr-4">Profile</Link>
