@@ -100,7 +100,7 @@ const OrderForm = () => {
     <div className="max-w-xl mx-auto mt-10">
       <form onSubmit={handleSubmit} className="bg-white p-6 shadow-md rounded" noValidate>
         <h1 className="text-2xl font-bold mb-4">
-          {reorderData ? 'Place Reorder' : 'Place an order'} 
+          {reorderData ? 'Place reorder' : 'Place an order'} 
         </h1>
 
         <div className="flex gap-4 mb-6 p-3 bg-pink-50 rounded">

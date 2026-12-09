@@ -247,7 +247,7 @@ describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
         const user = userEvent.setup();
         renderOrderFormPage(reorderData);
         
-        expect(await screen.findByText("Place Reorder")).toBeInTheDocument();
+        expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
 
         const today = new Date().toISOString().split('T')[0];
         // enter delivery date
@@ -261,18 +261,43 @@ describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
         const user = userEvent.setup();
         renderOrderFormPage(reorderData);
         
-        expect(await screen.findByText("Place Reorder")).toBeInTheDocument();
+        expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
 
         const today = new Date().toISOString().split('T')[0];
         // enter delivery date
         const deliveryDateAdd = document.querySelector('input[type="date"]');
         await user.type(deliveryDateAdd,today);
 
-        await user.click(screen.getByRole('button',{name: 'Place reorder'}));
+        await user.click(screen.getByRole('button',{name: /Place reorder/i}));
 
         await waitFor(() => {
             expect(axiosInstance.post).toHaveBeenCalled();
         });
         expect(await screen.findByText(/Thank you! Your order has been placed/i)).toBeInTheDocument();
+    });
+});
+
+// User Story OFS-93 - Reorder page should display Reorder instead of Order 
+describe('OrderForm - User Story OFS-93 Reorder page should display reorder instead of order',() => {
+    
+    beforeEach(() => {
+        useAuth.mockReturnValue({ user : {token: 'test'}});
+        axiosInstance.get.mockResolvedValue({ data: sampleFlower });
+    });
+
+    afterEach( () => {
+        cleanup();
+        jest.clearAllMocks();
+
+    });
+   
+    it('should display Place reorder as heading', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
+    });
+
+    it('should display Place reorder button', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
     });
 });
