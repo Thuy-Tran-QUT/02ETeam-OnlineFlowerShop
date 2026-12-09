@@ -191,7 +191,7 @@ describe('OrderForm - User Story OFS-90 Auto populate Previous order fields',() 
 });
 
 // User Story OFS-94 NFR - Data Integrity - When Reordering, system should display real time price and quantity
-describe('OrderForm - User Story OFS-94 Populate real time price and quantity stock when reordered',() => {
+describe('OrderForm - User Story OFS-94 NFR Data Integrity - Populate real time price and quantity stock when reordered',() => {
        
     beforeEach(() => {
         useAuth.mockReturnValue({ user : {token: 'test'}})
@@ -324,5 +324,26 @@ describe('OrderForm - User Story OFS-92 Display error message if reordered quant
         renderOrderFormPage(reorderData);
         expect(await screen.findByText(/Out of Stock now/i)).toBeInTheDocument();
     });
+});
+
+// User Story OFS-117 NFR Security - Validation of order ownership before initiating reorder
+describe('MyOrders - User Story OFS-117 NFR Security - Validate order ownership before initiating reorder',() => {
+    afterEach( () => {
+        cleanup();
+        jest.clearAllMocks();
+    });
     
+    it('should not allow a logged-in user to reorder another user\'s order',async() => {
+        const user = userEvent.setup();
+
+        //logged in as customer_2
+        useAuth.mockReturnValue({ user : {_id: 'customer_2',token: 'test'}});
+        //orderSample owner is customer_1
+        axiosInstance.get.mockResolvedValue({ data: [oldSampleOrder],});
+
+        renderPage();
+        await user.click(await screen.findByRole('button',{name: 'Reorder'}));
+        
+        expect(screen.getByText(/You are not authorised to reorder this order/i)).toBeInTheDocument();
+    });
 });
