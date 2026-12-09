@@ -6,9 +6,10 @@ import { render, screen, waitFor, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import '@testing-library/jest-dom';
 
-import { MemoryRouter, useLocation } from 'react-router-dom';
+import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 import MyOrders from '../pages/MyOrders';
+import OrderForm from '../pages/OrderForm';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 
@@ -44,8 +45,6 @@ const renderPage = () => {
     );
 };
 
-
-
 const oldSampleOrder = {
     _id: 'OF_1',
     customerId: 'customer_1',
@@ -59,6 +58,14 @@ const oldSampleOrder = {
     deliveryDate: '2026-12-03',
     cardMessage: 'Happy Birthday',
     status: 'Delivered'
+};
+
+const sampleFlower = {
+    _id: 'flower_1',
+    name: 'Rose',
+    price: 25,
+    stock: 10,
+    imageUrl: '',
 };
 
 // User Story OFS-89 AddReorder button for all delivered orders
@@ -115,3 +122,68 @@ describe('MyOrders - User Story OFS-89 Reorder button visibility',() => {
         expect(await screen.queryByRole('button',{name: 'Reorder'})).not.toBeInTheDocument();
     });
 });
+
+const reorderData = {
+    ...oldSampleOrder,
+    flowerName: 'Rose',
+    quantity: 2,
+    deliveryAddress: '200 North Quay, Brisbane',
+    deliveryDate: '2026-12-03',
+    cardMessage: 'Happy Birthday',
+};
+
+const renderOrderFormPage = (reorderData = null ) => {
+    return render(
+        <MemoryRouter initialEntries={[
+            {
+                pathname: '/order/flower_1',
+                state: {reorderData},
+            },
+
+        ]} future={{v7_relativeSplatPath: true, v7_startTransition: true,}} >
+        <Routes>
+            <Route path="/order/:flowerId" element={<OrderForm/>}/>
+        </Routes>
+        </MemoryRouter>
+    );
+};
+
+// User Story OFS-90 Reorder should auto-populate fields from previous orders
+describe('OrderForm - User Story OFS-90 Auto populate Previous order fields',() => {
+    
+    beforeEach(() => {
+        useAuth.mockReturnValue({ user : {token: 'test'}})
+        axiosInstance.get.mockResolvedValue({ data: sampleFlower });
+    });
+
+    afterEach( () => {
+        cleanup();
+        jest.clearAllMocks();
+
+    });
+
+    it('should auto-populate previous order quantity from old order', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByDisplayValue('2')).toBeInTheDocument();
+    });
+
+    it('should auto-populate previous delivery address from old order', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByDisplayValue('200 North Quay, Brisbane')).toBeInTheDocument();
+    });
+
+     it('should auto-populate previous card message from old order', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByDisplayValue('Happy Birthday')).toBeInTheDocument();
+    });
+
+     it('should not auto-populate delivery date', async() => {
+        renderOrderFormPage(reorderData);
+        await waitFor( () => {
+            expect(document.querySelector('input[type="date"]')).not.toBeNull();
+        });
+        expect(document.querySelector('input[type="date"]')).toHaveValue('');
+    });
+
+});
+
