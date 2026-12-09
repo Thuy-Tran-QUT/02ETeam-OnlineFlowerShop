@@ -10,6 +10,8 @@ import { MemoryRouter, Routes, Route, useLocation } from 'react-router-dom';
 
 import MyOrders from '../pages/MyOrders';
 import OrderForm from '../pages/OrderForm';
+import OrderSuccess from '../pages/OrderSuccess';
+
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 
@@ -143,6 +145,7 @@ const renderOrderFormPage = (reorderData = null ) => {
         ]} future={{v7_relativeSplatPath: true, v7_startTransition: true,}} >
         <Routes>
             <Route path="/order/:flowerId" element={<OrderForm/>}/>
+            <Route path="/order-success" element={<OrderSuccess/>}/>
         </Routes>
         </MemoryRouter>
     );
@@ -211,4 +214,65 @@ describe('OrderForm - User Story OFS-94 Populate real time price and quantity st
         expect(await screen.findByText(/10/)).toBeInTheDocument();
     });
 
+});
+
+// User Story OFS-91 - Submit reorder 
+describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
+
+    beforeEach(() => {
+        useAuth.mockReturnValue({ user : {token: 'test'}})
+        axiosInstance.get.mockResolvedValue({ data: sampleFlower });
+
+        axiosInstance.post.mockResolvedValue({
+            data: {
+                _id: 'neworder_1',
+                flowerName: 'Rose',
+                quantity: 2,
+                totalPrice: 50,
+                deliveryAddress: '200 North Quay, Brisbane',
+                deliveryDate: '2026-12-03',
+                cardMessage: 'Happy Birthday',
+                status: 'Pending',
+            }
+        });
+    });
+
+    afterEach( () => {
+        cleanup();
+        jest.clearAllMocks();
+
+    });
+
+    it('should be able to edit Delivery Date', async() => {
+        const user = userEvent.setup();
+        renderOrderFormPage(reorderData);
+        
+        expect(await screen.findByText("Place Reorder")).toBeInTheDocument();
+
+        const today = new Date().toISOString().split('T')[0];
+        // enter delivery date
+        const deliveryDateAdd = document.querySelector('input[type="date"]');
+        await user.type(deliveryDateAdd,today);
+
+        expect(deliveryDateAdd).toHaveValue(today);
+    });
+
+    it('should successfully submit a reorder' , async() => {
+        const user = userEvent.setup();
+        renderOrderFormPage(reorderData);
+        
+        expect(await screen.findByText("Place Reorder")).toBeInTheDocument();
+
+        const today = new Date().toISOString().split('T')[0];
+        // enter delivery date
+        const deliveryDateAdd = document.querySelector('input[type="date"]');
+        await user.type(deliveryDateAdd,today);
+
+        await user.click(screen.getByRole('button',{name: 'Place reorder'}));
+
+        await waitFor(() => {
+            expect(axiosInstance.post).toHaveBeenCalled();
+        });
+        expect(await screen.findByText(/Thank you! Your order has been placed/i)).toBeInTheDocument();
+    });
 });
