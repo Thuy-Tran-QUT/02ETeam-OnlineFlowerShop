@@ -59,7 +59,7 @@ const oldSampleOrder = {
     cardMessage: 'Happy Birthday',
     status: 'Delivered'
 };
-
+// sample flower with current price and stock values
 const sampleFlower = {
     _id: 'flower_1',
     name: 'Rose',
@@ -187,3 +187,28 @@ describe('OrderForm - User Story OFS-90 Auto populate Previous order fields',() 
 
 });
 
+// User Story OFS-94 NFR - Data Integrity - When Reordering, system should display real time price and quantity
+describe('OrderForm - User Story OFS-94 Populate real time price and quantity stock when reordered',() => {
+       
+    beforeEach(() => {
+        useAuth.mockReturnValue({ user : {token: 'test'}})
+        axiosInstance.get.mockResolvedValue({ data: sampleFlower });
+    });
+
+    afterEach( () => {
+        cleanup();
+        jest.clearAllMocks();
+
+    });
+
+    it('should populate current flower price instead of old order\'s price', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByText(/25\.00/)).toBeInTheDocument();
+    });
+
+    it('should populate current flower stock instead of old order\'s quantity', async() => {
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByText(/10/)).toBeInTheDocument();
+    });
+
+});
