@@ -301,3 +301,28 @@ describe('OrderForm - User Story OFS-93 Reorder page should display reorder inst
         expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
     });
 });
+
+// User Story OFS-92 - Display error message if quantity is out of stock
+describe('OrderForm - User Story OFS-92 Display error message if reordered quantity is more than available stock',() => {
+    beforeEach(() => {
+        useAuth.mockReturnValue({ user : {token: 'test'}}); 
+    });
+
+    afterEach( () => {
+        cleanup();
+        jest.clearAllMocks();
+    });
+   
+    it('should display an error message if quantity is out of stock', async() => {
+        axiosInstance.get.mockResolvedValue({ data: {...sampleFlower, stock: 0 }});
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByText(/Out of Stock now/i)).toBeInTheDocument();
+    });
+    
+    it('should display an error message if reordered quantity exceeds the available stock', async() => {
+        axiosInstance.get.mockResolvedValue({ data: {...sampleFlower, stock: 1 }});
+        renderOrderFormPage(reorderData);
+        expect(await screen.findByText(/Out of Stock now/i)).toBeInTheDocument();
+    });
+    
+});
