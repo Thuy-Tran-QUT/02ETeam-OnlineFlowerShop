@@ -130,7 +130,7 @@ const reorderData = {
     flowerName: 'Rose',
     quantity: 2,
     deliveryAddress: '200 North Quay, Brisbane',
-    deliveryDate: '2026-12-03',
+    deliveryDate: '',
     cardMessage: 'Happy Birthday',
 };
 
@@ -219,6 +219,10 @@ describe('OrderForm - User Story OFS-94 NFR Data Integrity - Populate real time 
 // User Story OFS-91 - Submit reorder 
 describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
 
+    const futureDate = new Date();
+    futureDate.setDate(futureDate.getDate()+2);
+    const futureDeliveryDate = futureDate.toISOString().split('T')[0];
+
     beforeEach(() => {
         useAuth.mockReturnValue({ user : {token: 'test'}})
         axiosInstance.get.mockResolvedValue({ data: sampleFlower });
@@ -230,11 +234,12 @@ describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
                 quantity: 2,
                 totalPrice: 50,
                 deliveryAddress: '200 North Quay, Brisbane',
-                deliveryDate: '2026-12-03',
+                deliveryDate: '',
                 cardMessage: 'Happy Birthday',
                 status: 'Pending',
             }
         });
+       
     });
 
     afterEach( () => {
@@ -249,12 +254,11 @@ describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
         
         expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
 
-        const today = new Date().toISOString().split('T')[0];
         // enter delivery date
         const deliveryDateAdd = document.querySelector('input[type="date"]');
-        await user.type(deliveryDateAdd,today);
+        await user.type(deliveryDateAdd,futureDeliveryDate);
 
-        expect(deliveryDateAdd).toHaveValue(today);
+        expect(deliveryDateAdd).toHaveValue(futureDeliveryDate);
     });
 
     it('should successfully submit a reorder' , async() => {
@@ -263,10 +267,9 @@ describe('OrderForm - User Story OFS-91 Submit reorder successfully',() => {
         
         expect(await screen.findByRole('heading',{ name: /Place reorder/i })).toBeInTheDocument();
 
-        const today = new Date().toISOString().split('T')[0];
         // enter delivery date
         const deliveryDateAdd = document.querySelector('input[type="date"]');
-        await user.type(deliveryDateAdd,today);
+        await user.type(deliveryDateAdd,futureDeliveryDate);
 
         await user.click(screen.getByRole('button',{name: /Place reorder/i}));
 
