@@ -1,0 +1,89 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test and build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Backend unit tests (Mocha)
+        working-directory: backend
+        run: |
+          npm ci
+          npm test
+
+      - name: Frontend production build
+        working-directory: frontend
+        env:
+          CI: true
+        run: |
+          npm ci
+          npm run build
+
+      - name: Save frontend build
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend/build
+
+  deploy:
+    name: Deploy to ${{ matrix.server }}
+    needs: test
+    if: github.event_name == 'push'
+    strategy:
+      matrix:
+        server: [ofs-a2-1]
+    runs-on: [self-hosted, "${{ matrix.server }}"]
+    concurrency: deploy-${{ matrix.server }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Create backend .env from GitHub Secrets
+        working-directory: backend
+        env:
+          MONGO_URI: ${{ secrets.MONGO_URI }}
+          JWT_SECRET: ${{ secrets.JWT_SECRET }}
+          ADMIN_SECRET: ${{ secrets.ADMIN_SECRET }}
+        run: |
+          printf 'MONGO_URI=%s\nJWT_SECRET=%s\nADMIN_SECRET=%s\nPORT=5001\n' \
+            "$MONGO_URI" "$JWT_SECRET" "$ADMIN_SECRET" > .env
+
+      - name: Install backend and restart API with PM2
+        working-directory: backend
+        run: |
+          npm ci --omit=dev
+          pm2 delete flowershop-api || true
+          pm2 start server.js --name flowershop-api
+          pm2 save
+
+      - name: Download frontend build
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-build
+          path: frontend-build
+
+      - name: Publish frontend to Nginx
+        run: |
+          sudo rm -rf /var/www/flowershop/*
+          sudo cp -r frontend-build/* /var/www/flowershop/
+
+      - name: Health check
+        run: |
+          sleep 5
+          pm2 status
+          curl -fsS http://localhost/api/flowers > /dev/null
+          echo "Deployed ${{ github.sha }} to ${{ matrix.server }}"
