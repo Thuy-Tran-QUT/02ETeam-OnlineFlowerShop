@@ -22,6 +22,13 @@ const MyOrders = () => {
   }, [user]);
 
   const updateReorder = (oldOrder) => {
+    const loginUserId = user?.id;
+    const orderOwnerId = oldOrder.customerId?._id || oldOrder.customerId;
+    if( String(loginUserId) !== String(orderOwnerId) ){
+      setError('You are not authorised to reorder this order.');
+      return;
+    }
+
     const [firstItem] = itemsOf(oldOrder);
     if (!firstItem) return;
     navigate(`/order/${firstItem.flowerId}`, {
