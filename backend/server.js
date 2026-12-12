@@ -12,6 +12,7 @@ const app = express();
 
 app.use(cors());
 app.use(express.json());
+app.use('/api/server', require('./routes/serverRoutes')); // OFS-121: which instance answered
 app.use('/api/auth', require('./routes/authRoutes'));
 app.use('/api/tasks', require('./routes/taskRoutes'));
 app.use('/api/flowers', require('./routes/flowerRoutes'));
