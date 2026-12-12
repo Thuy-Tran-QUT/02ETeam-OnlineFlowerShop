@@ -4,7 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import { describeItems, itemsOf, totalQuantity } from '../utils/orderItems';
 
-const FILTERS = ['All', 'Pending', 'Delivered', 'Cancelled'];
+const FILTERS = ['All', 'Pending', 'Delivering', 'Delivered', 'Cancelled'];
 
 const ManageOrders = () => {
   const { user } = useAuth();
@@ -113,13 +113,17 @@ const ManageOrders = () => {
                   <td className="p-2 whitespace-nowrap">
                     {o.status === 'Pending' ? (
                         <>
-                        <button onClick={() => updateStatus(o, 'Delivered')} className="mr-2 bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700">
-                            Mark delivered
+                        <button onClick={() => updateStatus(o, 'Delivering')} className="mr-2 bg-blue-600 text-white px-3 py-1 rounded hover:bg-blue-700">
+                            Mark delivering
                         </button>
                         <button onClick={() => updateStatus(o, 'Cancelled')} className="bg-gray-300 px-3 py-1 rounded hover:bg-gray-400">
                             Cancel
                         </button>
                         </>
+                    ) : o.status === 'Delivering' ? (
+                        <button onClick={() => updateStatus(o, 'Delivered')} className="bg-green-600 text-white px-3 py-1 rounded hover:bg-green-700">
+                            Mark delivered
+                        </button>
                     ) : (
                         <span className="text-gray-400">—</span>
                     )}

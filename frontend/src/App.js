@@ -15,6 +15,7 @@ import Checkout from './pages/Checkout';
 import OrderSuccess from './pages/OrderSuccess';
 import MyOrders from './pages/MyOrders';
 import ManageOrders from './pages/ManageOrders';
+import Notifications from './pages/Notifications'; // OFS-83
 
 function App() {
   return (
@@ -44,6 +45,8 @@ function App() {
        <Route path="/checkout" element={<ProtectedRoute role="customer"><Checkout /></ProtectedRoute>} />
        <Route path="/order-success" element={<ProtectedRoute role="customer"><OrderSuccess /></ProtectedRoute>} />
        <Route path="/my-orders" element={<ProtectedRoute role="customer"><MyOrders /></ProtectedRoute>} />
+       {/* OFS-83: only logged-in customers can open the notifications page */}
+       <Route path="/notifications" element={<ProtectedRoute role="customer"><Notifications /></ProtectedRoute>} />
       </Routes>
     </Router>
   );
