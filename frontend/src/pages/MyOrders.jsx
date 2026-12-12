@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import StatusBadge from '../components/StatusBadge';
 import { itemsOf } from '../utils/orderItems';
 import { useNavigate } from 'react-router-dom';
+import ReorderFactory from '../utils/ReorderFactory';
+import { useCart } from '../context/CartContext';
 
 const MyOrders = () => {
   const { user } = useAuth();
@@ -12,6 +14,7 @@ const MyOrders = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const navigate = useNavigate();
+  const { addToCart } = useCart();
 
   useEffect(() => {
     axiosInstance
@@ -21,7 +24,7 @@ const MyOrders = () => {
       .finally(() => setLoading(false));
   }, [user]);
 
-  const updateReorder = (oldOrder) => {
+  const updateReorder = async (oldOrder) => {
     const loginUserId = user?.id;
     const orderOwnerId = oldOrder.customerId?._id || oldOrder.customerId;
     if( String(loginUserId) !== String(orderOwnerId) ){
@@ -29,11 +32,51 @@ const MyOrders = () => {
       return;
     }
 
-    const [firstItem] = itemsOf(oldOrder);
-    if (!firstItem) return;
-    navigate(`/order/${firstItem.flowerId}`, {
-      state: { reorderData: { ...oldOrder, quantity: firstItem.quantity } },
-    });
+    const reorderData = ReorderFactory.createReorderData(oldOrder);
+    if (!reorderData.items || reorderData.items.length === 0) return;
+
+    const reorderMessages = [];
+    const reorderItemsAddedtoCart = [];
+
+    try {
+      await Promise.all(
+        reorderData.items.map(async(eachOldItem) => {
+          try {
+            const res = await axiosInstance.get(`/api/flowers/${eachOldItem.flowerId}`, {
+            headers: {Authorization: `Bearer ${user.token}`}
+          });
+
+          // validate stock availability
+          if( res.data.stock === 0 ) {
+              reorderMessages.push(`${eachOldItem.flowerName} is out of stock`);
+            } else if ( res.data.stock < eachOldItem.quantity) {
+              reorderMessages.push(`${eachOldItem.flowerName}: ordered quantity exceeds availability`);
+            } else {
+              const result = addToCart(res.data,eachOldItem.quantity);
+              if (!result.ok) {
+                reorderMessages.push(`${result.message}`);
+                console.log("ret is", result.message);
+              } else {
+              reorderItemsAddedtoCart.push(eachOldItem);
+              }
+            }
+          } catch(itemError) {
+            reorderMessages.push(`${eachOldItem.flowerName} is no longer available`);
+          }
+        })
+      );
+      if(reorderMessages.length > 0) {
+        alert(`Some Items couldn't be added :\n\n ${reorderMessages.join("\n")} `);
+      }
+      if(reorderItemsAddedtoCart.length > 0) {
+        navigate('/checkout',{
+        state: {reorderData: {...reorderData, items: reorderItemsAddedtoCart}},
+        });
+      }
+    } catch (error) {
+      console.error("Error reordering items",error);
+      alert("Error")
+    }
   };
 
   return (
