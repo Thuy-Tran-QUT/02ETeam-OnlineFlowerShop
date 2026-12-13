@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useLocation } from 'react-router-dom';
 import axiosInstance from '../axiosConfig';
 import { useAuth } from '../context/AuthContext';
 import { useCart } from '../context/CartContext';
@@ -22,7 +22,15 @@ const Checkout = () => {
   const { items, total, clearCart } = useCart();
   const navigate = useNavigate();
 
-  const [formData, setFormData] = useState({ deliveryAddress: '', deliveryDate: '', cardMessage: '' });
+  const location = useLocation();
+  const reorderData = location.state?.reorderData;
+  // Auto populate if its a reorder
+  const [formData, setFormData] = useState({
+     deliveryAddress: reorderData?.deliveryAddress || '', 
+     deliveryDate: '', 
+     cardMessage: reorderData?.cardMessage || '' 
+  });
+
   const [errors, setErrors] = useState({});
   const [serverError, setServerError] = useState('');
   const [submitting, setSubmitting] = useState(false);
