@@ -200,7 +200,7 @@ describe('Legacy - OrderForm - User Story OFS-90 Auto populate Previous order fi
         axiosInstance.get.mockReset();
         mockAddToCart.mockReset();
 
-        useAuth.mockReturnValue({ user : { id: 'customer_1', token: 'test'}})
+        useAuth.mockReturnValue({ user : { id: 'customer_1', token: 'test'}});
        
         //useCart.mockReturnValue({ addToCart: mockAddToCart});
         useCart.mockReturnValue({ 
