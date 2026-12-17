@@ -1,6 +1,5 @@
 import { itemsOf } from './orderItems'; 
 
-// Seperated creating reorder from OrderForm
 class ReorderFactory {
     static createReorderData (oldOrder) {
         return {
@@ -17,3 +16,5 @@ class ReorderFactory {
 }
 
 export default ReorderFactory;
+
+
