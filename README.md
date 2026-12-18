@@ -16,12 +16,14 @@ Customers browse flowers and place delivery orders; admins manage the catalogue 
 - Browse the flower catalogue, filter by category, see out-of-stock items
 - Place an order for one flower type with quantity, delivery address, delivery date and an optional card message
 - View their own orders and the current status of each order
+- Track order status: Pending → Delivering → Delivered (or Cancelled)
+- See a notification when an order's status changes
 
 ### Admin
 - Create an admin account at `/register-admin` with the secret admin code
 - Add, edit and delete flowers (name, price, stock, category, image URL)
 - View all orders with customer details and filter by status
-- Mark a pending order as **Delivered**, or **Cancel** it (stock is returned)
+- Move an order to **Delivering**, then **Delivered**, or **Cancel** a pending order (stock is returned)
 - View the list of registered users
 
 ### End-to-end workflows
@@ -42,6 +44,7 @@ Browser ──HTTP :80──► Nginx (EC2)
 - **Backend:** Express REST API with JWT authentication. Role checks are done in middleware (`protect`, `adminOnly`, `customerOnly`).
 - **Database:** MongoDB Atlas accessed through Mongoose models `User`, `Flower` and `Order`.
 - **Deployment:** Nginx serves the React build and reverse-proxies `/api` to the backend, which is not exposed publicly. Full procedure in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Load balancing:** two EC2 instances run behind an AWS Application Load Balancer. CloudWatch alarms watch the CPU of each instance.
 
 ### Data model
 
@@ -67,7 +70,9 @@ Browser ──HTTP :80──► Nginx (EC2)
 | POST | `/api/orders` | Customer | Place an order |
 | GET | `/api/orders/my` | Customer | List own orders |
 | GET | `/api/orders` | Admin | List all orders |
-| PUT | `/api/orders/:id/status` | Admin | Change a pending order to Delivered or Cancelled |
+| PUT | `/api/orders/:id/status` | Admin | Change order status (Pending → Delivering → Delivered, or Cancelled) |
+| GET | `/api/notifications` | Customer | List own notifications, newest first |
+| GET | `/api/server` | Public | Show which server answered (load balancing check) |
 
 ### Project structure
 
@@ -150,11 +155,12 @@ Testing was done manually and recorded against each Jira story's acceptance crit
 
 ## Known limitations
 - One flower type per order; there is no multi-item cart.
-- No online payment, email notifications or delivery tracking.
+- No online payment or email notifications.
 - Flower images are referenced by URL; file upload is not supported.
 - The JWT is stored in `localStorage` so sessions survive a reload. This is readable by JavaScript and therefore exposed to XSS; a production system would use httpOnly cookies and shorter-lived tokens.
 - Anyone who knows `ADMIN_SECRET` can create an admin; a production system would use invitations from an existing admin.
-- The order lifecycle is intentionally simple: `Pending → Delivered` or `Pending → Cancelled`.
+- Notifications cannot be marked as read yet.
+- The EC2 instances stop every night, so use the load balancer address instead of the IP.
 - No automated test suite; verification is manual (see Testing).
 - Lists are not paginated.
 - The app is served over HTTP, not HTTPS, and the EC2 public IP changes if the instance is stopped and started.
