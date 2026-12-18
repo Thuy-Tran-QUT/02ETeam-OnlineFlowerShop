@@ -1,55 +1,80 @@
-# Online Flower Shop – IFQ636 Assignment 1
+# Online Flower Shop – IFQ636 Assignment 2 (Team 02E)
 
-An online flower shop built by extending the IFQ636 MERN starter project (Node.js, Express, React, MongoDB).
-Customers browse flowers and place delivery orders; admins manage the catalogue and process orders.
+An online flower shop built with the MERN stack (Node.js, Express, React, MongoDB).
+Customers browse flowers, fill a shopping cart and place delivery orders; admins manage the catalogue and process orders.
+Assignment 2 extends the Assignment 1 application with new features, automated tests, a CI/CD pipeline and load balancing on AWS.
 
-> **Deployment URL:** http://16.176.15.66 (university EC2 instance – see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md))
+> **Deployment URL (Application Load Balancer):** http://ofs-a2-alb-1959051362.ap-southeast-2.elb.amazonaws.com
 >
-> **Release:** `v1.0`
+> **Which instance answered:** [`/api/server`](http://ofs-a2-alb-1959051362.ap-southeast-2.elb.amazonaws.com/api/server)
+>
+> **Release:** `v2.0`
+
+---
+
+## Team and contributions
+
+| Member | New feature | Design pattern | OOP principle |
+|---|---|---|---|
+| Daisy (Qian Zhang) | In-app order notifications | Observer (`OrderStatusSubject`) | <!-- TODO: Daisy --> |
+| Sudeepthi Theertham | Reorder a previous order | <!-- TODO: Sudeepthi --> | <!-- TODO: Sudeepthi --> |
+| Thuy Tran | Shopping cart and multi-item orders; CI/CD pipeline | Facade (`OrderService`) | Encapsulation |
 
 ---
 
 ## Features
 
-### Customer
-- Register and log in (email format, password length and duplicate email are validated)
-- Browse the flower catalogue, filter by category, see out-of-stock items
-- Place an order for one flower type with quantity, delivery address, delivery date and an optional card message
-- View their own orders and the current status of each order
+### From Assignment 1
+- Register and log in as a customer; admins register with a secret admin code.
+- Browse the flower catalogue, filter by category, see out-of-stock items.
+- Admins add, edit and delete flowers, view all orders and registered users.
+- Customers see their own orders and the status of each order.
+- Order status flow: `Pending → Delivering → Delivered`, or `Pending → Cancelled` (cancelling returns the stock).
 
-### Admin
-- Create an admin account at `/register-admin` with the secret admin code
-- Add, edit and delete flowers (name, price, stock, category, image URL)
-- View all orders with customer details and filter by status
-- Mark a pending order as **Delivered**, or **Cancel** it (stock is returned)
-- View the list of registered users
+### New in Assignment 2
 
-### End-to-end workflows
-1. **Catalogue management (Admin):** log in → Manage Flowers → add / edit / delete a flower → customers see the change in the catalogue.
-2. **Ordering (Customer → Admin):** customer browses → places an order (status *Pending*, stock reduced) → admin marks it *Delivered* or *Cancelled* → customer sees the new status in My Orders.
+#### In-app order notifications (Daisy)
+<!-- TODO (Daisy): describe the feature, e.g. what triggers a notification, where the customer sees it, the 1-second NFR -->
+
+#### Reorder (Sudeepthi)
+<!-- TODO (Sudeepthi): describe the feature, e.g. reorder from My Orders, stock checks, how items reach the cart / checkout -->
+
+#### Shopping cart and multi-item orders (Thuy)
+- Add several different flowers to a cart (up to **10 different flowers**), change quantities or remove items. A quantity can never exceed the available stock.
+- The cart is saved in the browser (`localStorage`), so it survives a page reload.
+- Checkout places **one order containing all cart items**, with a delivery address, delivery date and optional card message.
+- Orders are **all-or-nothing**: if any item is out of stock, no stock is changed and the customer sees which flower is short (e.g. *"Only 2 left in stock for Rose"*). The cart is kept so the customer can adjust it.
+- Each order item keeps a **snapshot of the flower name and unit price**, so later catalogue price changes do not alter past orders.
 
 ---
 
 ## Architecture
 
 ```
-Browser ──HTTP :80──► Nginx (EC2)
-                        ├── /        → React production build
-                        └── /api/... → Node.js / Express (PM2) on 127.0.0.1:5001 ──► MongoDB Atlas
+                     ┌──────────────── AWS ────────────────────────────────┐
+Browser ──HTTP :80──►│ Application Load Balancer ──► Target group          │
+                     │      health check: GET /api/server                  │
+                     │        ├──► EC2 ofs-a2-1: Nginx ─► Express (PM2)    │──► MongoDB Atlas
+                     │        └──► EC2 ofs-a2-2: Nginx ─► Express (PM2)    │
+                     └─────────────────────────────────────────────────────┘
+
+GitHub push / PR ──► GitHub Actions: Test and build ──► Deploy (self-hosted runner on each EC2)
 ```
 
-- **Frontend:** React single-page app (React Router, Tailwind CSS, Axios). In production it calls the API with relative `/api` paths, so the build does not depend on the server IP.
-- **Backend:** Express REST API with JWT authentication. Role checks are done in middleware (`protect`, `adminOnly`, `customerOnly`).
-- **Database:** MongoDB Atlas accessed through Mongoose models `User`, `Flower` and `Order`.
-- **Deployment:** Nginx serves the React build and reverse-proxies `/api` to the backend, which is not exposed publicly. Full procedure in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Frontend:** React single-page app (React Router, Tailwind CSS, Axios). In production it calls the API with relative `/api` paths, so the build works behind the load balancer.
+- **Backend:** Express REST API with JWT authentication and role middleware (`protect`, `adminOnly`, `customerOnly`). Business logic lives in services and validators (e.g. `OrderService`, `OrderValidator`); errors are mapped to HTTP status codes by one error handler.
+- **Database:** MongoDB Atlas (database `flowershop`) through Mongoose.
+- **Hosting:** two EC2 instances behind an Application Load Balancer. On each instance Nginx serves the React build and reverse-proxies `/api` to the backend on port 5001, which is not exposed publicly.
+- **System diagram (SysML):** see report
 
 ### Data model
 
 | Model | Key fields |
 |---|---|
-| `User` | name, email (unique, lower-case), password (bcrypt hash), role (`admin` / `customer`) |
+| `User` | name, email (unique), password (bcrypt hash), role (`admin` / `customer`) |
 | `Flower` | name, description, price, stock, category, imageUrl |
-| `Order` | customerId, flowerId, flowerName and unitPrice (snapshot at purchase), quantity, totalPrice, deliveryAddress, deliveryDate, cardMessage, status (`Pending` / `Delivered` / `Cancelled`) |
+| `Order` | customerId, `items[]` (flowerId, flowerName and unitPrice snapshot, quantity, subtotal), totalPrice, deliveryAddress, deliveryDate, cardMessage, status. Older single-flower orders are still returned with an `items` array. |
+| `Notification` | customerId, orderId, status, message, read <!-- TODO (Daisy): check --> |
 
 ### API
 
@@ -64,43 +89,79 @@ Browser ──HTTP :80──► Nginx (EC2)
 | GET | `/api/flowers/:id` | Public | Get one flower |
 | POST | `/api/flowers` | Admin | Add a flower |
 | PUT / DELETE | `/api/flowers/:id` | Admin | Edit / delete a flower |
-| POST | `/api/orders` | Customer | Place an order |
+| POST | `/api/orders` | Customer | Place an order: `{ items: [{ flowerId, quantity }], deliveryAddress, deliveryDate, cardMessage }` |
 | GET | `/api/orders/my` | Customer | List own orders |
 | GET | `/api/orders` | Admin | List all orders |
-| PUT | `/api/orders/:id/status` | Admin | Change a pending order to Delivered or Cancelled |
+| PUT | `/api/orders/:id/status` | Admin | Change order status (allowed transitions only) |
+| GET | `/api/notifications` | Customer | List own notifications <!-- TODO (Daisy): check --> |
+| GET | `/api/server` | Public | Hostname of the instance that answered (load balancer check) |
 
 ### Project structure
 
 ```
 backend/
   config/db.js            MongoDB connection
-  controllers/            auth, flower and order logic (validation lives here)
-  middleware/             JWT protect, adminOnly, customerOnly
-  models/                 User, Flower, Order
+  controllers/            auth, flower, order, notification and server endpoints
+  errors/                 AppError hierarchy (400 / 401 / 403 / 404 / 409)
+  middleware/             JWT protect, adminOnly, customerOnly, error handler
+  models/                 User, Flower, Order, Notification
+  observers/              OrderStatusSubject (Observer pattern)
+  services/               OrderService (Facade pattern)
+  validators/             Flower, Order, Registration and Login validators
   routes/                 Express routers
+  test/                   Mocha / Chai unit tests
   server.js               App entry point
 frontend/src/
-  components/             Navbar, ProtectedRoute, FlowerForm, StatusBadge
-  context/AuthContext.js  Logged-in user (persisted in localStorage)
-  pages/                  Catalogue, OrderForm, OrderSuccess, MyOrders,
-                          ManageFlowers, ManageOrders, AdminUsers, Login, Register, RegisterAdmin
-docs/DEPLOYMENT.md        EC2 deployment procedure
+  context/                AuthContext, CartContext
+  pages/                  Catalogue, Cart, Checkout, MyOrders, Notifications, ManageFlowers,
+                          ManageOrders, AdminUsers, Login, Register, RegisterAdmin, Profile
+  utils/                  cart helpers, ReorderFactory
+  tests/                  Jest / React Testing Library tests
+.github/workflows/ci-cd.yml   CI/CD pipeline
+docs/postman/                 Postman collections
+docs/DEPLOYMENT.md            EC2 deployment procedure
 ```
+
+---
+
+## CI/CD pipeline
+
+Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
+
+| Job | Runs on | When | Steps |
+|---|---|---|---|
+| **Test and build** | GitHub-hosted (`ubuntu-latest`) | every push and pull request to `main` | backend `npm ci` + Mocha tests, frontend production build (`CI=true`), upload the build |
+| **Deploy** (`ofs-a2-1`, `ofs-a2-2` in parallel) | self-hosted runner on each EC2 | push to `main` only (after tests pass) | write `backend/.env` from GitHub Secrets, `npm ci`, restart the API with PM2, publish the React build to Nginx, health check |
+
+- Secrets (`MONGO_URI`, `JWT_SECRET`, `ADMIN_SECRET`) are stored in **GitHub Secrets**, never in the repository.
+- `main` is protected: changes go through pull requests with one approval.
+- The runners and PM2 are installed as services so they start again after an instance reboot. <!-- TODO: confirm with `sudo ./svc.sh status` and `pm2 startup` on both instances -->
+- Each deploy job ends with a health check and prints the deployed commit.
+
+---
+
+## Testing
+
+| Type | Tool | How to run | Notes |
+|---|---|---|---|
+| Backend unit tests | Mocha, Chai, Sinon | `cd backend && npm test` | Validators, error handling, `OrderService` (multi-item, all-or-nothing, concurrency), order status, notifications. Runs in CI. |
+| Frontend tests | Jest, React Testing Library | `cd frontend && npm run test:unit` | Reorder <!-- TODO (Sudeepthi): check --> |
+| API tests | Postman | Import a collection from `docs/postman/`, set `baseUrl` to the deployment URL, run the collection | Multi-item orders (OFS-130), notifications (OFS-84), reorder (OFS-88) |
+| Load tests | Apache Benchmark | <!-- TODO (Daisy): command used, e.g. ab -n 1000 -c 50 <URL>/api/server --> | Results and CloudWatch CPU in report section 6 |
 
 ---
 
 ## Local setup
 
 ### Prerequisites
-- Node.js (LTS) and npm
-- Git
+- Node.js (LTS) and npm, Git
 - A MongoDB Atlas cluster and database user
 
 ### Steps
 1. Clone the repository
    ```bash
-   git clone https://github.com/Thuy-Tran-QUT/online-flower-shop.git
-   cd online-flower-shop
+   git clone https://github.com/Thuy-Tran-QUT/02ETeam-OnlineFlowerShop.git
+   cd 02ETeam-OnlineFlowerShop
    ```
 2. Install all dependencies (root, backend, frontend)
    ```bash
@@ -113,60 +174,48 @@ docs/DEPLOYMENT.md        EC2 deployment procedure
    ADMIN_SECRET=<a secret code for admin registration>
    PORT=5001
    ```
-4. Create `frontend/.env` from `frontend/.env.example`
+4. Create `frontend/.env`
    ```
    REACT_APP_API_URL=http://localhost:5001
    ```
-5. Add your current IP address in **MongoDB Atlas → Network Access**
+5. Allow your IP address in **MongoDB Atlas → Network Access**
 6. Start backend and frontend together
    ```bash
    npm run dev
    ```
    - Frontend: http://localhost:3000
    - Backend API: http://localhost:5001
-7. Create an admin at http://localhost:3000/register-admin using your `ADMIN_SECRET`, then register customers normally at `/register`.
+7. Create an admin at http://localhost:3000/register-admin using your `ADMIN_SECRET`, then register customers at `/register`.
 
 ---
 
 ## Security
-- `.env` files are git-ignored; secrets exist only on the developer machine and the EC2 server.
+- `.env` files are git-ignored; production secrets come from GitHub Secrets at deploy time.
 - Passwords are hashed with bcrypt; API responses never include password hashes.
 - Public registration always creates customers. Admin registration requires `ADMIN_SECRET`, compared in constant time.
 - Every protected route checks the JWT on the server; role checks are enforced in middleware, not only in the UI.
-- Customers can only read their own orders (the customer id comes from the token, not the request).
-- Stock is decreased atomically when ordering and returned when an order is cancelled, so it cannot go negative or be restocked twice.
-- On EC2, only port 80 is public, SSH is restricted to one IP, and the backend port is not exposed.
-- The Atlas database user has the `readWriteAnyDatabase` role rather than `atlasAdmin`.
-
----
-
-## Testing
-Testing was done manually and recorded against each Jira story's acceptance criteria:
-- **API:** Postman requests for valid input, invalid input (`400`), missing token (`401`), wrong role (`403`) and unknown ids (`404`).
-- **UI:** normal, empty, validation-error and success states on each page.
-- **End-to-end on EC2:** both workflows executed on the deployment URL (Jira: *End-to-end testing on EC2*).
+- Customers can only read their own orders and notifications (the customer id comes from the token).
+- Stock is reserved with a single atomic update and returned on failure or cancellation, so it cannot go negative or be oversold by concurrent orders.
+- Only port 80 of the load balancer is public; the backend port is not exposed.
 
 ---
 
 ## Known limitations
-- One flower type per order; there is no multi-item cart.
-- No online payment, email notifications or delivery tracking.
+- No online payment or email notifications.
 - Flower images are referenced by URL; file upload is not supported.
-- The JWT is stored in `localStorage` so sessions survive a reload. This is readable by JavaScript and therefore exposed to XSS; a production system would use httpOnly cookies and shorter-lived tokens.
-- Anyone who knows `ADMIN_SECRET` can create an admin; a production system would use invitations from an existing admin.
-- The order lifecycle is intentionally simple: `Pending → Delivered` or `Pending → Cancelled`.
-- No automated test suite; verification is manual (see Testing).
+- The JWT is stored in `localStorage`, which is readable by JavaScript (XSS risk); a production system would use httpOnly cookies.
+- The app is served over HTTP, not HTTPS.
 - Lists are not paginated.
-- The app is served over HTTP, not HTTPS, and the EC2 public IP changes if the instance is stopped and started.
-- Unused starter *Task Manager* code (Task model, `/api/tasks`, Tasks page) is still present in the repository.
+- Unused starter *Task Manager* code (Task model, `/api/tasks`, Tasks page) is still present.
+
+<!-- TODO (all): add limitations of your own feature -->
 
 ---
 
 ## Project management
-- **Jira:** Online Flower Shop (key `OFS`), two time-boxed sprints.
-- **Branches:** `feature/OFS-<id>-<short-name>`, merged to `main` through pull requests with merge commits.
+- **Jira:** Online Flower Shop (key `OFS`).
+- **Branches:** `feature/OFS-<id>-<short-name>`, merged into `main` through pull requests reviewed by another team member.
 - **Commits:** start with the Jira issue key so they link to the backlog.
-- **Release:** tagged `v1.0` on the submitted version.
 
 ---
 
