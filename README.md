@@ -24,17 +24,20 @@ Assignment 2 extends the Assignment 1 application with new features, automated t
 
 ## Features
 
-### From Assignment 1
-- Register and log in as a customer; admins register with a secret admin code.
-- Browse the flower catalogue, filter by category, see out-of-stock items.
-- Admins add, edit and delete flowers, view all orders and registered users.
-- Customers see their own orders and the status of each order.
-- Order status flow: `Pending → Delivering → Delivered`, or `Pending → Cancelled` (cancelling returns the stock).
+### Customer
+- Register and log in (email format, password length and duplicate email are validated)
+- Browse the flower catalogue, filter by category, see out-of-stock items
+- Place an order for one flower type with quantity, delivery address, delivery date and an optional card message
+- View their own orders and the current status of each order
+- Track order status: Pending → Delivering → Delivered (or Cancelled)
+- See a notification when an order's status changes
 
-### New in Assignment 2
-
-#### In-app order notifications (Daisy)
-<!-- TODO (Daisy): describe the feature, e.g. what triggers a notification, where the customer sees it, the 1-second NFR -->
+### Admin
+- Create an admin account at `/register-admin` with the secret admin code
+- Add, edit and delete flowers (name, price, stock, category, image URL)
+- View all orders with customer details and filter by status
+- Move an order to **Delivering**, then **Delivered**, or **Cancel** a pending order (stock is returned)
+- View the list of registered users
 
 #### Reorder (Sudeepthi)
 <!-- TODO (Sudeepthi): describe the feature, e.g. reorder from My Orders, stock checks, how items reach the cart / checkout -->
@@ -61,11 +64,11 @@ Browser ──HTTP :80──►│ Application Load Balancer ──► Target gr
 GitHub push / PR ──► GitHub Actions: Test and build ──► Deploy (self-hosted runner on each EC2)
 ```
 
-- **Frontend:** React single-page app (React Router, Tailwind CSS, Axios). In production it calls the API with relative `/api` paths, so the build works behind the load balancer.
-- **Backend:** Express REST API with JWT authentication and role middleware (`protect`, `adminOnly`, `customerOnly`). Business logic lives in services and validators (e.g. `OrderService`, `OrderValidator`); errors are mapped to HTTP status codes by one error handler.
-- **Database:** MongoDB Atlas (database `flowershop`) through Mongoose.
-- **Hosting:** two EC2 instances behind an Application Load Balancer. On each instance Nginx serves the React build and reverse-proxies `/api` to the backend on port 5001, which is not exposed publicly.
-- **System diagram (SysML):** see report
+- **Frontend:** React single-page app (React Router, Tailwind CSS, Axios). In production it calls the API with relative `/api` paths, so the build does not depend on the server IP.
+- **Backend:** Express REST API with JWT authentication. Role checks are done in middleware (`protect`, `adminOnly`, `customerOnly`).
+- **Database:** MongoDB Atlas accessed through Mongoose models `User`, `Flower` and `Order`.
+- **Deployment:** Nginx serves the React build and reverse-proxies `/api` to the backend, which is not exposed publicly. Full procedure in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
+- **Load balancing:** two EC2 instances run behind an AWS Application Load Balancer. CloudWatch alarms watch the CPU of each instance.
 
 ### Data model
 
@@ -92,9 +95,9 @@ GitHub push / PR ──► GitHub Actions: Test and build ──► Deploy (self
 | POST | `/api/orders` | Customer | Place an order: `{ items: [{ flowerId, quantity }], deliveryAddress, deliveryDate, cardMessage }` |
 | GET | `/api/orders/my` | Customer | List own orders |
 | GET | `/api/orders` | Admin | List all orders |
-| PUT | `/api/orders/:id/status` | Admin | Change order status (allowed transitions only) |
-| GET | `/api/notifications` | Customer | List own notifications <!-- TODO (Daisy): check --> |
-| GET | `/api/server` | Public | Hostname of the instance that answered (load balancer check) |
+| PUT | `/api/orders/:id/status` | Admin | Change order status (Pending → Delivering → Delivered, or Cancelled) |
+| GET | `/api/notifications` | Customer | List own notifications, newest first |
+| GET | `/api/server` | Public | Show which server answered (load balancing check) |
 
 ### Project structure
 
@@ -201,10 +204,14 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 ---
 
 ## Known limitations
+- One flower type per order; there is no multi-item cart.
 - No online payment or email notifications.
 - Flower images are referenced by URL; file upload is not supported.
-- The JWT is stored in `localStorage`, which is readable by JavaScript (XSS risk); a production system would use httpOnly cookies.
-- The app is served over HTTP, not HTTPS.
+- The JWT is stored in `localStorage` so sessions survive a reload. This is readable by JavaScript and therefore exposed to XSS; a production system would use httpOnly cookies and shorter-lived tokens.
+- Anyone who knows `ADMIN_SECRET` can create an admin; a production system would use invitations from an existing admin.
+- Notifications cannot be marked as read yet.
+- The EC2 instances stop every night, so use the load balancer address instead of the IP.
+- No automated test suite; verification is manual (see Testing).
 - Lists are not paginated.
 - Unused starter *Task Manager* code (Task model, `/api/tasks`, Tasks page) is still present.
 
