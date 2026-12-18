@@ -46,7 +46,7 @@ jobs:
     if: github.event_name == 'push'
     strategy:
       matrix:
-        server: [ofs-a2-1]
+        server: [ofs-a2-1, ofs-a2-2]
     runs-on: [self-hosted, "${{ matrix.server }}"]
     concurrency: deploy-${{ matrix.server }}
     steps:
