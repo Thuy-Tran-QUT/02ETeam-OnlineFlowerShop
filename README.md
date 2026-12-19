@@ -17,7 +17,7 @@ Assignment 2 extends the Assignment 1 application with new features, automated t
 | Member | New feature | Design pattern | OOP principle |
 |---|---|---|---|
 | Daisy (Qian Zhang) | In-app order notifications | Observer (`OrderStatusSubject`) | Polymorphism |
-| Sudeepthi Theertham | Reorder a previous order | <!-- TODO: Sudeepthi --> | <!-- TODO: Sudeepthi --> |
+| Sudeepthi Theertham | Reorder a previous order | Factory (`ReorderFactory`) | Abstraction |
 | Thuy Tran | Shopping cart and multi-item orders; CI/CD pipeline | Facade (`OrderService`) | Encapsulation |
 
 ---
@@ -40,7 +40,14 @@ Assignment 2 extends the Assignment 1 application with new features, automated t
 - View the list of registered users
 
 #### Reorder (Sudeepthi)
-<!-- TODO (Sudeepthi): describe the feature, e.g. reorder from My Orders, stock checks, how items reach the cart / checkout -->
+- Reorder feature allows authenticated customers to purchase previously delivered orders without manually browsing the catalogue again 
+- Reorder button is displayed only for the orders with **Delivered** status
+- `ReorderFactory` creates reorder data, supporting both legacy single-item order and the new multi-item orders.
+- Real-time price and stock availability are retrieved. Items with zero stock or insufficient stock are excluded with appropriate error messages.
+- Available flowers are added to the shopping cart and redirected to Checkout page.
+- Delivery address and card message are pre-populated from previous order, while the delivery date is left blank.
+- Customer can review, add the delivery date and submit the order.
+- This implementation reuses the existing shopping cart, checkout, backend APIs and models without introducing additional backend endpoints.
 
 #### Shopping cart and multi-item orders (Thuy)
 - Add several different flowers to a cart (up to **10 different flowers**), change quantities or remove items. A quantity can never exceed the available stock.
@@ -145,7 +152,7 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 
 - Secrets (`MONGO_URI`, `JWT_SECRET`, `ADMIN_SECRET`) are stored in **GitHub Secrets**, never in the repository.
 - `main` is protected: changes go through pull requests with one approval.
-- The runners and PM2 are installed as services so they start again after an instance reboot. <!-- TODO: confirm with `sudo ./svc.sh status` and `pm2 startup` on both instances -->
+- The runners and PM2 are installed as services so they start again after an instance reboot. 
 - Each deploy job ends with a health check and prints the deployed commit.
 
 ---
@@ -155,7 +162,7 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 | Type | Tool | How to run | Notes |
 |---|---|---|---|
 | Backend unit tests | Mocha, Chai, Sinon | `cd backend && npm test` | Validators, error handling, `OrderService` (multi-item, all-or-nothing, concurrency), order status, notifications. Runs in CI. |
-| Frontend tests | Jest, React Testing Library | `cd frontend && npm run test:unit` | Reorder <!-- TODO (Sudeepthi): check --> |
+| Frontend tests | Jest, React Testing Library | `cd frontend && npm run test:reorder` | Place reorder, stock validations, error handling |
 | API tests | Postman | Import a collection from `docs/postman/`, set `baseUrl` to the deployment URL, run the collection | Multi-item orders (OFS-130), notifications (OFS-84; run `node scripts/seedNotifications.js` in backend/ first), reorder (OFS-88) |
 | Load tests | Apache Benchmark | `ab -n 500 -c 50 <ALB-URL>/api/flowers` (also `-n 100 -c 10` and `-n 2000 -c 100`; the same on `/api/server` as a control; a 10-minute `ab -t 600 -c 50` from inside AWS) | Results and CloudWatch CPU in report section 6 |
 
@@ -222,8 +229,6 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 - No automated test suite; verification is manual (see Testing).
 - Lists are not paginated.
 - Unused starter *Task Manager* code (Task model, `/api/tasks`, Tasks page) is still present.
-
-<!-- TODO (all): add limitations of your own feature -->
 
 ---
 
