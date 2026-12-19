@@ -16,7 +16,7 @@ Assignment 2 extends the Assignment 1 application with new features, automated t
 
 | Member | New feature | Design pattern | OOP principle |
 |---|---|---|---|
-| Daisy (Qian Zhang) | In-app order notifications | Observer (`OrderStatusSubject`) | <!-- TODO: Daisy --> |
+| Daisy (Qian Zhang) | In-app order notifications | Observer (`OrderStatusSubject`) | Polymorphism |
 | Sudeepthi Theertham | Reorder a previous order | <!-- TODO: Sudeepthi --> | <!-- TODO: Sudeepthi --> |
 | Thuy Tran | Shopping cart and multi-item orders; CI/CD pipeline | Facade (`OrderService`) | Encapsulation |
 
@@ -49,6 +49,12 @@ Assignment 2 extends the Assignment 1 application with new features, automated t
 - Orders are **all-or-nothing**: if any item is out of stock, no stock is changed and the customer sees which flower is short (e.g. *"Only 2 left in stock for Rose"*). The cart is kept so the customer can adjust it.
 - Each order item keeps a **snapshot of the flower name and unit price**, so later catalogue price changes do not alter past orders.
 
+#### Order tracking and notifications (Daisy)
+- Admins move an order Pending → Delivering → Delivered, or Pending → Cancelled; any other change returns 400.
+- Each status change creates a notification for the customer (Observer pattern: `OrderStatusSubject` → `NotificationObserver`).
+- The message lists every flower in the order (e.g. "Rose × 2, Tulip × 1"); older single-flower orders still work.
+- Customers see only their own notifications on the Notifications page, newest first.
+
 ---
 
 ## Architecture
@@ -56,7 +62,7 @@ Assignment 2 extends the Assignment 1 application with new features, automated t
 ```
                      ┌──────────────── AWS ────────────────────────────────┐
 Browser ──HTTP :80──►│ Application Load Balancer ──► Target group          │
-                     │      health check: GET /api/server                  │
+                     │      health check: GET /                            │
                      │        ├──► EC2 ofs-a2-1: Nginx ─► Express (PM2)    │──► MongoDB Atlas
                      │        └──► EC2 ofs-a2-2: Nginx ─► Express (PM2)    │
                      └─────────────────────────────────────────────────────┘
@@ -66,7 +72,7 @@ GitHub push / PR ──► GitHub Actions: Test and build ──► Deploy (self
 
 - **Frontend:** React single-page app (React Router, Tailwind CSS, Axios). In production it calls the API with relative `/api` paths, so the build does not depend on the server IP.
 - **Backend:** Express REST API with JWT authentication. Role checks are done in middleware (`protect`, `adminOnly`, `customerOnly`).
-- **Database:** MongoDB Atlas accessed through Mongoose models `User`, `Flower` and `Order`.
+- **Database:** MongoDB Atlas accessed through Mongoose models `User`, `Flower`, `Order` and `Notification`.
 - **Deployment:** Nginx serves the React build and reverse-proxies `/api` to the backend, which is not exposed publicly. Full procedure in [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md).
 - **Load balancing:** two EC2 instances run behind an AWS Application Load Balancer. CloudWatch alarms watch the CPU of each instance.
 
@@ -77,7 +83,7 @@ GitHub push / PR ──► GitHub Actions: Test and build ──► Deploy (self
 | `User` | name, email (unique), password (bcrypt hash), role (`admin` / `customer`) |
 | `Flower` | name, description, price, stock, category, imageUrl |
 | `Order` | customerId, `items[]` (flowerId, flowerName and unitPrice snapshot, quantity, subtotal), totalPrice, deliveryAddress, deliveryDate, cardMessage, status. Older single-flower orders are still returned with an `items` array. |
-| `Notification` | customerId, orderId, status, message, read <!-- TODO (Daisy): check --> |
+| `Notification` | customerId, orderId, status, message, read (default false), createdAt |
 
 ### API
 
@@ -108,10 +114,11 @@ backend/
   errors/                 AppError hierarchy (400 / 401 / 403 / 404 / 409)
   middleware/             JWT protect, adminOnly, customerOnly, error handler
   models/                 User, Flower, Order, Notification
-  observers/              OrderStatusSubject (Observer pattern)
+  observers/              OrderStatusSubject, NotificationObserver (Observer pattern)
   services/               OrderService (Facade pattern)
   validators/             Flower, Order, Registration and Login validators
   routes/                 Express routers
+  scripts/                seedNotifications.js (50 test notifications for OFS-84)
   test/                   Mocha / Chai unit tests
   server.js               App entry point
 frontend/src/
@@ -149,8 +156,8 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 |---|---|---|---|
 | Backend unit tests | Mocha, Chai, Sinon | `cd backend && npm test` | Validators, error handling, `OrderService` (multi-item, all-or-nothing, concurrency), order status, notifications. Runs in CI. |
 | Frontend tests | Jest, React Testing Library | `cd frontend && npm run test:unit` | Reorder <!-- TODO (Sudeepthi): check --> |
-| API tests | Postman | Import a collection from `docs/postman/`, set `baseUrl` to the deployment URL, run the collection | Multi-item orders (OFS-130), notifications (OFS-84), reorder (OFS-88) |
-| Load tests | Apache Benchmark | <!-- TODO (Daisy): command used, e.g. ab -n 1000 -c 50 <URL>/api/server --> | Results and CloudWatch CPU in report section 6 |
+| API tests | Postman | Import a collection from `docs/postman/`, set `baseUrl` to the deployment URL, run the collection | Multi-item orders (OFS-130), notifications (OFS-84; run `node scripts/seedNotifications.js` in backend/ first), reorder (OFS-88) |
+| Load tests | Apache Benchmark | `ab -n 500 -c 50 <ALB-URL>/api/flowers` (also `-n 100 -c 10` and `-n 2000 -c 100`; the same on `/api/server` as a control; a 10-minute `ab -t 600 -c 50` from inside AWS) | Results and CloudWatch CPU in report section 6 |
 
 ---
 
@@ -210,6 +217,7 @@ Workflow: [`.github/workflows/ci-cd.yml`](.github/workflows/ci-cd.yml)
 - The JWT is stored in `localStorage` so sessions survive a reload. This is readable by JavaScript and therefore exposed to XSS; a production system would use httpOnly cookies and shorter-lived tokens.
 - Anyone who knows `ADMIN_SECRET` can create an admin; a production system would use invitations from an existing admin.
 - Notifications cannot be marked as read yet.
+- Notifications are in-app only and appear when the page is opened or refreshed (no email or real-time push).
 - The EC2 instances stop every night, so use the load balancer address instead of the IP.
 - No automated test suite; verification is manual (see Testing).
 - Lists are not paginated.
