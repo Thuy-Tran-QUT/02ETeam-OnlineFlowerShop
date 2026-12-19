@@ -1,0 +1,1303 @@
+{
+  "info": {
+    "name": "02E Online Flower Shop - API tests",
+    "description": "Team 02E (IFQ636 Assignment 2) API test collection: one folder per feature.\n\nbaseUrl is set to the Application Load Balancer. For local testing use http://localhost:5001.\nA collection-level pre-request script sets {{deliveryDate}} to 2 days ahead for every folder.\nRun each folder with the Collection Runner. Folder notes:\n- Multi-item orders: self-contained (registers its own test customer).\n- Notifications: fill email / password of a customer account that has notifications.\n- Reorder: fill the flower id variables (redRoseBouquetId, sunflowerBunchId, blueHydrangeaId, orchildInPotId) for the target database.\n\nCredentials are never stored in this file: fill them only in your own Postman copy.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://ofs-a2-alb-1959051362.ap-southeast-2.elb.amazonaws.com"
+    },
+    {
+      "key": "token",
+      "value": ""
+    },
+    {
+      "key": "deliveryDate",
+      "value": ""
+    },
+    {
+      "key": "flowerA",
+      "value": ""
+    },
+    {
+      "key": "flowerB",
+      "value": ""
+    },
+    {
+      "key": "nameA",
+      "value": ""
+    },
+    {
+      "key": "nameB",
+      "value": ""
+    },
+    {
+      "key": "priceA",
+      "value": ""
+    },
+    {
+      "key": "priceB",
+      "value": ""
+    },
+    {
+      "key": "stockA",
+      "value": ""
+    },
+    {
+      "key": "stockB",
+      "value": ""
+    },
+    {
+      "key": "orderId",
+      "value": ""
+    },
+    {
+      "key": "elevenItems",
+      "value": ""
+    },
+    {
+      "key": "email",
+      "value": ""
+    },
+    {
+      "key": "password",
+      "value": ""
+    },
+    {
+      "key": "redRoseBouquetId",
+      "value": ""
+    },
+    {
+      "key": "sunflowerBunchId",
+      "value": ""
+    },
+    {
+      "key": "blueHydrangeaId",
+      "value": ""
+    },
+    {
+      "key": "orchildInPotId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Multi-item orders (OFS-130) - Thuy",
+      "description": "Functional API tests for the shopping cart / multi-item order feature (OFS-111, OFS-112, OFS-113) and the order data-integrity NFR.\n\nHow to run: set baseUrl (local: http://localhost:5001, EC2: http://<public-ip>), then Run collection in order.\nRequest 1 registers a new test customer on every run, so no existing account or password is needed.\nPlaces one real order on each run (stock of two flowers goes down by 1 and 2). Needs two flowers with stock >= 3.\n\nRequirement coverage:\n- FR (multi-item order): 3\n- NFR (all-or-nothing, no partial orders): 4-5\n- Validation (400): 6-7\n- Security (401): 8\n\nSource: docs/postman/OFS-130-multi-item-orders.postman_collection.json",
+      "item": [
+        {
+          "name": "Setup",
+          "item": [
+            {
+              "name": "1. Register a new test customer",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    // A new email on every run, so registration never fails with \"already exists\"",
+                      "                    pm.variables.set('testEmail', 'postman.' + Date.now() + '@example.com');"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                      "                    const user = pm.response.json();",
+                      "                    pm.test('New account has the customer role', () => pm.expect(user.role).to.equal('customer'));",
+                      "                    pm.collectionVariables.set('token', user.token);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Postman Customer\",\n  \"email\": \"{{testEmail}}\",\n  \"password\": \"Postman123\"\n}"
+                },
+                "url": "{{baseUrl}}/api/auth/register"
+              }
+            },
+            {
+              "name": "2. Get the catalogue and pick two flowers",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                      "                    const inStock = pm.response.json().filter((f) => f.stock >= 3);",
+                      "                    pm.test('At least two flowers have 3 or more in stock', () => pm.expect(inStock.length).to.be.at.least(2));",
+                      "                    const [a, b] = inStock;",
+                      "                    pm.collectionVariables.set('flowerA', a._id);",
+                      "                    pm.collectionVariables.set('nameA', a.name);",
+                      "                    pm.collectionVariables.set('priceA', a.price);",
+                      "                    pm.collectionVariables.set('stockA', a.stock);",
+                      "                    pm.collectionVariables.set('flowerB', b._id);",
+                      "                    pm.collectionVariables.set('nameB', b.name);",
+                      "                    pm.collectionVariables.set('priceB', b.price);",
+                      "                    pm.collectionVariables.set('stockB', b.stock);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/flowers"
+              }
+            }
+          ]
+        },
+        {
+          "name": "FR - Place a multi-item order",
+          "item": [
+            {
+              "name": "3. Place an order with two different flowers",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    pm.test('Status is 201 Created', () => pm.response.to.have.status(201));",
+                      "                    const order = pm.response.json();",
+                      "                    const priceA = Number(pm.collectionVariables.get('priceA'));",
+                      "                    const priceB = Number(pm.collectionVariables.get('priceB'));",
+                      "",
+                      "                    pm.test('Order contains both flowers', () => pm.expect(order.items).to.have.lengthOf(2));",
+                      "                    pm.test('Each item keeps a snapshot of name and unit price', () => {",
+                      "                        pm.expect(order.items[0].flowerName).to.equal(pm.collectionVariables.get('nameA'));",
+                      "                        pm.expect(order.items[0].unitPrice).to.equal(priceA);",
+                      "                        pm.expect(order.items[1].unitPrice).to.equal(priceB);",
+                      "                    });",
+                      "                    pm.test('Subtotals and total are correct', () => {",
+                      "                        pm.expect(order.items[0].subtotal).to.equal(priceA * 1);",
+                      "                        pm.expect(order.items[1].subtotal).to.equal(priceB * 2);",
+                      "                        pm.expect(order.totalPrice).to.be.closeTo(priceA + priceB * 2, 0.001);",
+                      "                    });",
+                      "                    pm.test('New order is Pending', () => pm.expect(order.status).to.equal('Pending'));",
+                      "                    pm.collectionVariables.set('orderId', order._id);",
+                      "",
+                      "                    // Remember the new stock for the NFR checks below",
+                      "                    pm.collectionVariables.set('stockA', Number(pm.collectionVariables.get('stockA')) - 1);",
+                      "                    pm.collectionVariables.set('stockB', Number(pm.collectionVariables.get('stockB')) - 2);"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    { \"flowerId\": \"{{flowerA}}\", \"quantity\": 1 },\n    { \"flowerId\": \"{{flowerB}}\", \"quantity\": 2 }\n  ],\n  \"deliveryAddress\": \"1 George St, Brisbane QLD 4000\",\n  \"deliveryDate\": \"{{deliveryDate}}\",\n  \"cardMessage\": \"Happy birthday!\"\n}"
+                },
+                "url": "{{baseUrl}}/api/orders"
+              }
+            }
+          ]
+        },
+        {
+          "name": "NFR - All-or-nothing (no partial orders)",
+          "item": [
+            {
+              "name": "4. Second item has too little stock -> 400",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    // One more than is available",
+                      "                    pm.variables.set('tooMany', Number(pm.collectionVariables.get('stockB')) + 1);"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                      "                    pm.test('Message says how many are left', () => {",
+                      "                        pm.expect(pm.response.json().message)",
+                      "                            .to.equal('Only ' + pm.collectionVariables.get('stockB') + ' left in stock for ' + pm.collectionVariables.get('nameB'));",
+                      "                    });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    { \"flowerId\": \"{{flowerA}}\", \"quantity\": 1 },\n    { \"flowerId\": \"{{flowerB}}\", \"quantity\": {{tooMany}} }\n  ],\n  \"deliveryAddress\": \"1 George St, Brisbane QLD 4000\",\n  \"deliveryDate\": \"{{deliveryDate}}\",\n  \"cardMessage\": \"Happy birthday!\"\n}"
+                },
+                "url": "{{baseUrl}}/api/orders"
+              }
+            },
+            {
+              "name": "5. Flower A stock is unchanged (rolled back)",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    // Request 4 reserved 1 of flower A before failing on flower B.",
+                      "                    // The NFR requires that reservation to be put back.",
+                      "                    pm.test('Stock A is exactly the same as before request 4', () => {",
+                      "                        pm.expect(pm.response.json().stock).to.equal(Number(pm.collectionVariables.get('stockA')));",
+                      "                    });"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/flowers/{{flowerA}}"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Validation errors (400)",
+          "item": [
+            {
+              "name": "6. More than 10 different flowers -> 400",
+              "event": [
+                {
+                  "listen": "prerequest",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    // 11 different (made-up) flower ids; the size limit is checked first",
+                      "                    const items = Array.from({ length: 11 }, (_, i) => ({",
+                      "                        flowerId: (i + 1).toString(16).padStart(24, 'a'),",
+                      "                        quantity: 1,",
+                      "                    }));",
+                      "                    pm.collectionVariables.set('elevenItems', JSON.stringify(items));"
+                    ]
+                  }
+                },
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                      "pm.test('Message gives the limit of 10', () => {",
+                      "    pm.expect(pm.response.json().message).to.include(\"at most 10 different flowers\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": {{elevenItems}},\n  \"deliveryAddress\": \"1 George St, Brisbane QLD 4000\",\n  \"deliveryDate\": \"{{deliveryDate}}\",\n  \"cardMessage\": \"Happy birthday!\"\n}"
+                },
+                "url": "{{baseUrl}}/api/orders"
+              }
+            },
+            {
+              "name": "7. Same flower twice -> 400",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "pm.test('Status is 400 Bad Request', () => pm.response.to.have.status(400));",
+                      "pm.test('Message says the flower appears more than once', () => {",
+                      "    pm.expect(pm.response.json().message).to.include(\"appears more than once\");",
+                      "});"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  },
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{token}}"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    { \"flowerId\": \"{{flowerA}}\", \"quantity\": 1 },\n    { \"flowerId\": \"{{flowerA}}\", \"quantity\": 1 }\n  ],\n  \"deliveryAddress\": \"1 George St, Brisbane QLD 4000\",\n  \"deliveryDate\": \"{{deliveryDate}}\",\n  \"cardMessage\": \"Happy birthday!\"\n}"
+                },
+                "url": "{{baseUrl}}/api/orders"
+              }
+            }
+          ]
+        },
+        {
+          "name": "Security error (401)",
+          "item": [
+            {
+              "name": "8. Place an order without a token -> 401",
+              "event": [
+                {
+                  "listen": "test",
+                  "script": {
+                    "type": "text/javascript",
+                    "exec": [
+                      "                    pm.test('Status is 401 Unauthorized', () => pm.response.to.have.status(401));",
+                      "                    pm.test('Message says there is no token', () => pm.expect(pm.response.json().message).to.equal('Not authorized, no token'));"
+                    ]
+                  }
+                }
+              ],
+              "request": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"items\": [\n    { \"flowerId\": \"{{flowerA}}\", \"quantity\": 1 }\n  ],\n  \"deliveryAddress\": \"1 George St, Brisbane QLD 4000\",\n  \"deliveryDate\": \"{{deliveryDate}}\",\n  \"cardMessage\": \"Happy birthday!\"\n}"
+                },
+                "url": "{{baseUrl}}/api/orders"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Notifications (OFS-84) - Daisy",
+      "description": "OFS-84: GET /api/notifications must return 50 notifications in under 1 second.\nOFS-83: without a token the API must answer 401 (error case).\n\nSource: docs/postman/OFS-84-notifications-performance.postman_collection.json",
+      "item": [
+        {
+          "name": "1. Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Read the response from the server",
+                  "const data = pm.response.json();",
+                  "",
+                  "// Save the token, so request 2 can use it",
+                  "pm.collectionVariables.set('token', data.token);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+            },
+            "url": "{{baseUrl}}/api/auth/login"
+          }
+        },
+        {
+          "name": "2. Get my notifications",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Test 1: the request worked",
+                  "pm.test('Status is 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "// Test 2: we got 50 notifications",
+                  "pm.test('Got 50 notifications', function () {",
+                  "    const notifications = pm.response.json();",
+                  "    pm.expect(notifications.length).to.equal(50);",
+                  "});",
+                  "",
+                  "// Test 3 (the NFR): faster than 1 second (1000 milliseconds)",
+                  "pm.test('Faster than 1000 ms', function () {",
+                  "    pm.expect(pm.response.responseTime).to.be.below(1000);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        },
+        {
+          "name": "3. Get notifications without a token (error case)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-83 error case: no token, so the server must say 'not authorized'",
+                  "",
+                  "// Test 1: the server answers 401 (Unauthorized)",
+                  "pm.test('Status is 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});",
+                  "",
+                  "// Test 2: the server explains why",
+                  "pm.test('Error message says no token', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data.message).to.equal('Not authorized, no token');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/notifications"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reorder (OFS-88) - Sudeepthi",
+      "description": "Source: docs/postman/OFS-88 Reorder API Testing.postman_collection.json",
+      "item": [
+        {
+          "name": "1. Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "let response = pm.response.json();",
+                  "",
+                  "//Login successful, save the token for next tests",
+                  "pm.test(\"Login successful with Status code 200\", function () {",
+                  "    pm.response.to.have.status(200);",
+                  "    pm.collectionVariables.set('token', response.token);",
+                  "});",
+                  "",
+                  "pm.test(\"Response role matches customer\", function () {",
+                  "    pm.expect(response.role).to.eql(\"customer\");",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\":\"james.potter@test.com\",\n    \"password\":\"Abc123$\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/auth/login",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "auth",
+                "login"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "2. GET my orders",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Get all the orders placed by the customer",
+                  "pm.test('Previous orders request returns 200', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Response is an array', function () {",
+                  "    pm.expect(pm.response.json()).to.be.an('array');",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\":\"james.potter@test.com\",\n    \"password\":\"Abc123$\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "3. GET Flower Details",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// Get the real-time flower price and quantity details",
+                  "pm.test('Flower details retrieved successfully', function () {",
+                  "    pm.response.to.have.status(200);",
+                  "});",
+                  "",
+                  "pm.test('Flower contains stock information', function () {",
+                  "    const flower = pm.response.json();",
+                  "    pm.expect(flower).to.have.property('stock');",
+                  "});",
+                  "",
+                  "pm.test('Flower contains price information', function () {",
+                  "    const flower = pm.response.json();",
+                  "    pm.expect(flower).to.have.property('price');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\":\"james.potter@test.com\",\n    \"password\":\"Abc123$\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/flowers/{{redRoseBouquetId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "flowers",
+                "{{redRoseBouquetId}}"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "4. POST reorder single item succeeds",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "//OFS-90 Verify Reorder one item order succeeds",
+                  "pm.test('FRB-02 - OFS-90 : Verify reorder of one-item order created successfully', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('FRB-02 - OFS-90: Verify new reorder has an ID', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('_id');",
+                  "});",
+                  "",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{redRoseBouquetId}}\",\n            \"quantity\": 1\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "5. POST reorder multiple items",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "//OFS-134 Verify Reorder of multiple item order succeeds ",
+                  "pm.test('FRB-06 - OFS-134: Verify reorder of multiple items order created successfully', function () {",
+                  "    pm.response.to.have.status(201);",
+                  "});",
+                  "",
+                  "pm.test('FRB-06 - OFS-134: Verify new reorder has an ID', function () {",
+                  "    const data = pm.response.json();",
+                  "    pm.expect(data).to.have.property('_id');",
+                  "});",
+                  "",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{redRoseBouquetId}}\",\n            \"quantity\": 2\n        },\n        {\n            \"flowerId\": \"{{sunflowerBunchId}}\",\n            \"quantity\": 3\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "6. POST reorder - one item order with insufficient stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-92 Verify Reorder of one-item order failed when the item has insufficient stock",
+                  "pm.test('FRB-04 - OFS-92: Verify reorder of one-item order failed as expected - when the item has insufficient stock', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});",
+                  ""
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{redRoseBouquetId}}\",\n            \"quantity\": 50\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "7. POST reorder - one item order with zero stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-92 Veriy Reorder of one-item order failed when the stock is zero",
+                  "pm.test('FRB-04 - OFS-92: Verify reorder of single item order failed when stock is zero with 400 status code', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{orchildInPotId}}\",\n            \"quantity\": 2\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "8. POST reorder - both items have insufficient stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-92 OFS-134 Verify Reorder of multi-item order failed when both items have insufficient stock",
+                  "pm.test('FRB04 FRB06 - OFS-92 OFS-134: Verify reorder of multi-item order creation failed when both items have insufficient stock', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{redRoseBouquetId}}\",\n            \"quantity\": 60\n        },\n        {\n            \"flowerId\": \"{{sunflowerBunchId}}\",\n            \"quantity\": 70\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "9. POST reorder - both items have zero stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-92 OFS-134 Verify Reorder of multi-item order failed when one of the items has insufficient stock",
+                  "",
+                  "pm.test('FRB04 FRB06 - OFS-92 OFS-134: Verify reorder of multi-item order failed when one of the items has insufficient stock ', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{blueHydrangeaId}}\",\n            \"quantity\": 2\n        },\n        {\n            \"flowerId\": \"{{orchildInPotId}}\",\n            \"quantity\": 3\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "10. POST reorder - one of the items has insufficient stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-92 OFS-134 Verify Reorder of multi-item order failed when one of the items has insufficient stock",
+                  "pm.test('FRB04 FRB06 - OFS-92 OFS-134: Verify reorder of multi-item order failed when one of the items has insufficient stock', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{redRoseBouquetId}}\",\n            \"quantity\": 60\n        },\n        {\n            \"flowerId\": \"{{sunflowerBunchId}}\",\n            \"quantity\": 1\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "11. POST reorder - one of the items has zero stock",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-92 OFS-134 Verify Reorder of multi-item order failed when one of the items is out of stock",
+                  "",
+                  "pm.test('OFS-92 OFS-134 Verify reorder of multi-item order when one of the items is out of stock ', function () {",
+                  "    pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{token}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{blueHydrangeaId}}\",\n            \"quantity\": 2\n        },\n        {\n            \"flowerId\": \"{{sunflowerBunchId}}\",\n            \"quantity\": 3\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "12. GET previous order without authentication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-117 Verify unauthenticated access to get orders failed",
+                  "",
+                  "pm.test('NFR-B02 OFS-117: Verify unauthenticated access to retrieve orders returns 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"email\":\"james.potter@test.com\",\n    \"password\":\"Abc123$\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders/my",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders",
+                "my"
+              ]
+            }
+          },
+          "response": []
+        },
+        {
+          "name": "13. POST reorder without authentication",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "// OFS-117 Verify unauthnticated access to reorder creation ",
+                  "",
+                  "pm.test('NFR-B02 OFS-117: Verify unauthenticated access to reorder creation returns 401', function () {",
+                  "    pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n    \"items\": [\n        {\n            \"flowerId\": \"{{redRoseBouquetId}}\",\n            \"quantity\": 1\n        }\n    ],\n    \"deliveryAddress\": \"200 North Quay, Brisbane\",\n    \"deliveryDate\": \"{{deliveryDate}}\",\n    \"cardMessage\": \"Happy Birthday\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/orders",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "orders"
+              ]
+            }
+          },
+          "response": []
+        }
+      ]
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "// Shared by all folders: delivery date = 2 days from today in Brisbane time (UTC+10),",
+          "// so requests never fail with \"Delivery date cannot be in the past\"",
+          "const brisbaneDay = (offsetDays) => {",
+          "    const d = new Date(Date.now() + 10 * 3600 * 1000 + offsetDays * 86400 * 1000);",
+          "    return d.toISOString().slice(0, 10);",
+          "};",
+          "pm.collectionVariables.set('deliveryDate', brisbaneDay(2));"
+        ]
+      }
+    }
+  ]
+}
