@@ -15,7 +15,7 @@
     "start": "react-scripts start",
     "build": "react-scripts build",
     "test": "react-scripts test",
-    "test:reorder": "react-scripts test --watchAll=false --runTestsByPath src/tests/reorderLegacy.test.jsx src/tests/reorderMultiple.test.jsx",
+    "test:reorder": "react-scripts test --watchAll=false --runTestsByPath src/tests/reorderLegacy.test.jsx src/tests/reorderMultiple.test.jsx --verbose --runInBand",
     "test:coverage": "react-scripts test --coverage --watchAll=false"
   },
   "eslintConfig": {
