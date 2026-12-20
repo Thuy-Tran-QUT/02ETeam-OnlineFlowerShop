@@ -26,12 +26,21 @@ jobs:
           npm ci
           npm test
 
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Frontend reorder tests (Jest)
+        working-directory: frontend
+        env:
+          CI: true
+        run: npm run test:reorder
+
       - name: Frontend production build
         working-directory: frontend
         env:
           CI: true
         run: |
-          npm ci
           npm run build
 
       - name: Save frontend build
